@@ -1,0 +1,935 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>推し・自キャラの属性・見た目まとめ＋診断 ― SSM連携ツール</title>
+  <script src="https://cdn.tailwindcss.com/3.4.17"></script>
+  <style>
+    @import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Noto+Sans+JP:wght@400;500;600;700;800&display=swap');
+    body { font-family: 'Inter', 'Noto Sans JP', sans-serif; background: #f8fafc; color: #0f172a; }
+    body.dark-mode { background: #020617; color: #f1f5f9; }
+    body.dark-mode .card, body.dark-mode header, body.dark-mode footer { background: #0f172a !important; border-color: #1e293b !important; color: #f1f5f9 !important; }
+    body.dark-mode .sub-panel { background: #1e293b !important; border-color: #334155 !important; }
+    body.dark-mode input, body.dark-mode select, body.dark-mode textarea { background: #020617 !important; border-color: #334155 !important; color: #f1f5f9 !important; }
+  </style>
+  <link rel="manifest" href="./manifest.json" />
+</head>
+<body class="min-h-screen flex flex-col">
+  <div id="toast" class="fixed bottom-4 right-4 z-50 flex flex-col gap-2 pointer-events-none"></div>
+
+  <header class="bg-white border-b border-slate-200 sticky top-0 z-30">
+    <div class="max-w-7xl mx-auto px-3 sm:px-4 h-14 flex items-center justify-between gap-2">
+      <div class="flex items-center gap-2 min-w-0">
+        <a href="./ssm.html" class="flex items-center gap-2 shrink-0">
+          <div class="w-8 h-8 rounded-xl bg-gradient-to-br from-rose-500 to-amber-500 text-white flex items-center justify-center font-bold text-sm">S</div>
+          <span class="font-bold text-sm whitespace-nowrap">SSM <span class="hidden sm:inline text-xs font-normal opacity-70">― 見た目まとめ＋診断</span></span>
+        </a>
+        <nav class="hidden lg:flex items-center gap-1 ml-2 bg-slate-100 sub-panel p-1 rounded-xl text-xs font-semibold">
+          <a href="./ssm.html" class="px-2.5 py-1 rounded-lg hover:bg-white/70 whitespace-nowrap">主サイト</a>
+          <a href="./name-generator.html" class="px-2.5 py-1 rounded-lg hover:bg-white/70 whitespace-nowrap">名前生成</a>
+          <a href="./appearance-guide.html" class="px-2.5 py-1 rounded-lg bg-rose-500 text-white whitespace-nowrap">見た目まとめ＋診断</a>
+          <a href="./manuscript-editor.html" class="px-2.5 py-1 rounded-lg hover:bg-white/70 whitespace-nowrap">原稿用紙</a>
+          <a href="./prompt-gacha.html" class="px-2.5 py-1 rounded-lg hover:bg-white/70 whitespace-nowrap">お題ガチャ</a>
+        </nav>
+      </div>
+      <div class="flex items-center gap-1.5 shrink-0">
+        <select id="proj-select" aria-label="連携先SSMプロジェクト" class="text-xs font-semibold bg-slate-50 border border-slate-200 rounded-xl px-2 py-1.5 max-w-[140px] truncate"></select>
+        <button id="ai-config-btn" aria-label="AI設定を開く" class="px-2.5 py-1.5 rounded-xl bg-violet-50 border border-violet-200 text-violet-700 text-xs font-bold whitespace-nowrap">AI設定</button>
+        <button id="theme-btn" class="p-1.5 rounded-xl bg-white border border-slate-200 text-xs" title="テーマ切替" aria-label="テーマ切替">🌙</button>
+      </div>
+    </div>
+    <div class="lg:hidden flex items-center gap-1 px-2 py-1 bg-slate-50 sub-panel border-t border-slate-100 overflow-x-auto text-[11px] font-semibold">
+      <a href="./ssm.html" class="px-2.5 py-1 rounded-lg shrink-0 whitespace-nowrap">主サイト</a>
+      <a href="./name-generator.html" class="px-2.5 py-1 rounded-lg shrink-0 whitespace-nowrap">名前生成</a>
+      <a href="./appearance-guide.html" class="px-2.5 py-1 rounded-lg bg-rose-500 text-white shrink-0 whitespace-nowrap">見た目まとめ＋診断</a>
+      <a href="./manuscript-editor.html" class="px-2.5 py-1 rounded-lg shrink-0 whitespace-nowrap">原稿用紙</a>
+      <a href="./prompt-gacha.html" class="px-2.5 py-1 rounded-lg shrink-0 whitespace-nowrap">お題ガチャ</a>
+    </div>
+  </header>
+
+  <main class="flex-1 max-w-6xl w-full mx-auto px-4 py-6 space-y-6">
+    <div class="flex flex-wrap items-end justify-between gap-3">
+      <div>
+        <h1 class="text-2xl font-extrabold tracking-tight">推し・自キャラの属性・見た目まとめ＋診断</h1>
+        <p class="text-xs opacity-70 mt-1">髪型・服装・髪飾り・アクセサリー・下着/インナー・靴下・靴まで細かくパーツ別に図解＆診断。選んだレシピをそのままSSMのキャラプロフィールへ送信できます。</p>
+      </div>
+      <div class="flex bg-white card p-1 rounded-xl border border-slate-200 text-xs font-bold">
+        <button data-tab="catalog" class="tab-btn px-3.5 py-1.5 rounded-lg bg-rose-500 text-white">パーツ図鑑 (<span id="total-parts-count">0</span>)</button>
+        <button data-tab="quiz" class="tab-btn px-3.5 py-1.5 rounded-lg opacity-70">推し・自キャラ診断</button>
+      </div>
+    </div>
+
+    <!-- Selected Builder Bar -->
+    <div class="card bg-gradient-to-r from-rose-50 to-amber-50 border border-rose-200 rounded-2xl p-4 space-y-3">
+      <div class="flex flex-wrap items-center justify-between gap-2">
+        <div class="text-xs font-extrabold text-rose-900">選択中の見た目レシピ（クリックで追加・解除）</div>
+        <div class="flex flex-wrap items-center gap-2">
+          <select id="target-char" class="text-xs px-2.5 py-1.5 rounded-xl border border-rose-200 bg-white font-semibold">
+            <option value="__new__">＋ 新規キャラとしてSSMへ作成</option>
+          </select>
+          <button id="clear-sel-btn" aria-label="選択をクリア" class="px-2.5 py-1.5 rounded-xl bg-white border border-rose-200 text-rose-700 text-xs font-bold">クリア</button>
+          <button id="export-recipe-btn" aria-label="見た目レシピカードをPNG保存" class="px-3 py-1.5 rounded-xl bg-amber-500 hover:bg-amber-600 text-white text-xs font-bold">レシピ画像保存（PNG）</button>
+          <button id="send-ssm-btn" aria-label="SSMプロフィールへ送信" class="px-3.5 py-1.5 rounded-xl bg-rose-500 hover:bg-rose-600 text-white text-xs font-bold">SSMプロフィールへ送信</button>
+        </div>
+      </div>
+      <div id="selected-chips" class="flex flex-wrap gap-1.5 text-xs"></div>
+      <div class="flex flex-col sm:flex-row gap-2">
+        <input id="ai-look-req" type="text" placeholder="✨ ざっくり要望（例：ダーク・アカデミア風の黒髪図書委員 / クラゲカットに厚底ブーツのテック系 / 姫カットにかんざし・草履の和風）" class="flex-1 px-3 py-2 rounded-xl border border-rose-200 bg-white text-xs" />
+        <button id="ai-look-btn" class="px-3.5 py-2 rounded-xl bg-slate-900 text-white text-xs font-bold whitespace-nowrap">自動で組み合わせ提案</button>
+        <span id="ai-mode-badge" class="hidden sm:inline-flex items-center px-2.5 rounded-xl bg-white border border-violet-200 text-[10px] font-bold text-violet-700 whitespace-nowrap">内蔵エンジン</span>
+      </div>
+    </div>
+
+    <!-- Catalog View -->
+    <section id="view-catalog" class="space-y-4">
+      <div class="card bg-white border border-slate-200 rounded-2xl p-3 flex flex-col sm:flex-row gap-2 items-stretch sm:items-center justify-between">
+        <input id="search-input" type="text" placeholder="キーワード検索（例：ボブ、ブーツ、レース、アカデミア、かんざし…）" class="flex-1 px-3 py-2 rounded-xl border border-slate-200 text-xs" />
+        <div class="flex items-center gap-1 text-xs font-bold">
+          <button data-tier="all" class="tier-btn px-2.5 py-1.5 rounded-lg bg-slate-900 text-white">すべて</button>
+          <button data-tier="メジャー" class="tier-btn px-2.5 py-1.5 rounded-lg bg-slate-100 sub-panel opacity-80">メジャー</button>
+          <button data-tier="マイナー" class="tier-btn px-2.5 py-1.5 rounded-lg bg-slate-100 sub-panel opacity-80">マイナー</button>
+          <button id="img-only-btn" class="px-2.5 py-1.5 rounded-lg bg-slate-100 sub-panel opacity-80" title="生成イラストがある項目のみ表示" aria-label="生成イラストがある項目のみ表示">画像ありのみ</button>
+          <span id="catalog-stats" class="ml-1 px-2.5 py-1 rounded-full bg-indigo-50 text-indigo-700 border border-indigo-200 text-[11px] font-bold whitespace-nowrap"></span>
+        </div>
+      </div>
+      <div class="flex flex-wrap gap-1.5" id="cat-filters"></div>
+      <div id="parts-grid" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4"></div>
+    </section>
+
+    <!-- Quiz View -->
+    <section id="view-quiz" class="hidden space-y-4">
+      <div class="card bg-white border border-slate-200 rounded-2xl p-6 space-y-5">
+        <h2 class="font-extrabold text-lg">キャラの印象・見た目スタイル診断</h2>
+        <div class="space-y-4 text-sm" id="quiz-questions"></div>
+        <button id="quiz-run" class="px-5 py-2.5 rounded-xl bg-rose-500 hover:bg-rose-600 text-white text-xs font-bold">診断結果を見る</button>
+        <div id="quiz-result" class="hidden p-5 rounded-2xl bg-rose-50 border border-rose-200 space-y-3"></div>
+      </div>
+    </section>
+  </main>
+
+  <footer class="bg-white border-t border-slate-200 py-4 text-center text-xs opacity-60">
+    © 2026 SSM－ススム（創作支援サイト）
+  </footer>
+
+  <!-- AI Modal -->
+  <div id="modal-bg" class="fixed inset-0 bg-slate-900/50 z-50 hidden items-center justify-center p-4">
+    <div class="card bg-white rounded-2xl max-w-md w-full p-5 space-y-3 border border-slate-200 shadow-2xl">
+      <div class="flex items-center justify-between"><h3 id="modal-title" class="font-bold text-base"></h3><button id="modal-close" class="text-slate-400 hover:text-slate-700 text-lg font-bold">×</button></div>
+      <div id="modal-body" class="space-y-3 text-sm"></div>
+    </div>
+  </div>
+
+  <script>
+  const SSM_KEY = 'ssm_creator_studio_v3';
+  const AI_KEY = 'ssm_ai_config_v1';
+  const esc = s => String(s ?? '').replace(/[&<>"']/g, m => ({ '&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;' }[m]));
+  let ssmData = { activeProjectId: null, darkMode: false, projects: [] };
+  let activeCat = 'すべて';
+  let activeTier = 'all';
+  let searchQuery = '';
+  let onlyWithImg = false;
+  const EMPTY_SEL = () => ({ hairStyle: [], outfit: [], details: [], atmosphere: [], hairColor: [] });
+  let selected = EMPTY_SEL();
+
+  function toast(msg) {
+    const el = document.createElement('div');
+    el.className = 'px-4 py-2.5 rounded-xl bg-slate-900 text-white text-xs font-bold shadow-lg';
+    el.textContent = msg;
+    document.getElementById('toast').appendChild(el);
+    setTimeout(() => el.remove(), 2600);
+  }
+
+  function svgBox(inner, bg = '#fff1f2') {
+    return `<svg viewBox="0 0 120 100" class="w-full h-36 rounded-xl border border-slate-200" style="background:${bg}">${inner}</svg>`;
+  }
+
+  // Catalog covers detailed hair parts, outfit parts/trends, hair ornaments, accessories, innerwear, legwear, shoes
+  // Includes styles referenced from the latest "髪型と服装のトレンドまとめ配信" report
+  const PARTS = [
+    // === 髪型：前髪 ===
+    { cat: '髪型：前髪', field: 'hairStyle', tier: 'メジャー', img: './assets/hair_front_blunt_bangs.jpg', name: 'ぱっつん前髪', vibe: '清楚・ミステリアス・人形式', desc: '眉〜目元で水平に揃えた前髪。目元を強調しやすくクールにも可愛いにも振れる。',
+      svg: svgBox('<circle cx="60" cy="54" r="24" fill="#fde68a"/><path d="M32 54 Q30 22 60 22 Q90 22 88 54 L82 44 L38 44 Z" fill="#1e293b"/><rect x="36" y="34" width="48" height="14" rx="2" fill="#1e293b"/><circle cx="51" cy="55" r="2.8" fill="#0f172a"/><circle cx="69" cy="55" r="2.8" fill="#0f172a"/>') },
+    { cat: '髪型：前髪', field: 'hairStyle', tier: 'メジャー', img: './assets/hair_front_center_part.jpg', name: 'センターパート', vibe: '大人っぽい・知的・中性的', desc: '中央で左右に分けて額を見せるスタイル。爽やかで落ち着いた知性派に最適。',
+      svg: svgBox('<circle cx="60" cy="54" r="24" fill="#fde68a"/><path d="M32 56 Q30 22 60 24 Q90 22 88 56 Q72 34 60 32 Q48 34 32 56 Z" fill="#334155"/><circle cx="51" cy="56" r="2.8" fill="#0f172a"/><circle cx="69" cy="56" r="2.8" fill="#0f172a"/>', '#f1f5f9') },
+    { cat: '髪型：前髪', field: 'hairStyle', tier: 'メジャー', img: './assets/hair_front_see_through.jpg', name: 'シースルーバング', vibe: '透明感・柔らか・今風', desc: 'おでこが少し透ける薄い前髪。抜け感と軽やかな可愛らしさを演出できる。',
+      svg: svgBox('<circle cx="60" cy="54" r="24" fill="#fde68a"/><path d="M33 52 Q32 22 60 22 Q88 22 87 52 Q80 34 60 34 Q40 34 33 52 Z" fill="#92400e"/><path d="M46 30 L48 48 M56 28 L57 47 M66 28 L65 48 M74 30 L72 47" stroke="#92400e" stroke-width="3" stroke-linecap="round"/><circle cx="51" cy="56" r="2.6" fill="#0f172a"/><circle cx="69" cy="56" r="2.6" fill="#0f172a"/>', '#fef3c7') },
+
+    // === 髪型：シルエット・カット ===
+    { cat: '髪型：シルエット', field: 'hairStyle', tier: 'メジャー', img: './assets/hair_silhouette_tassel_bob.jpg', name: 'タッセルボブ', vibe: '洗練・韓国風・都会的', desc: '毛先をぱつっと水平に揃えたコンパクトなボブ。通常ボブより毛先のライン感と首元のすっきり感が強調される。',
+      svg: svgBox('<circle cx="60" cy="48" r="22" fill="#fde68a"/><path d="M30 46 Q30 16 60 16 Q90 16 90 46 L90 72 L30 72 Z" fill="#1e293b"/><circle cx="60" cy="50" r="19" fill="#fde68a"/><path d="M34 48 Q34 22 60 22 Q86 22 86 48 L82 42 L38 42 Z" fill="#1e293b"/><circle cx="51" cy="52" r="2.5" fill="#0f172a"/><circle cx="69" cy="52" r="2.5" fill="#0f172a"/>', '#f8fafc') },
+    { cat: '髪型：シルエット', field: 'hairStyle', tier: 'メジャー', img: './assets/hair_silhouette_wolf.jpg', name: 'ウルフカット', vibe: 'ワイルド・中性・ロック', desc: 'トップに丸みを持たせ、顔まわりや毛先にレイヤーを入れてくびれを作るスタイル。軽快な動きが特徴。',
+      svg: svgBox('<circle cx="60" cy="48" r="22" fill="#fde68a"/><path d="M32 50 Q28 16 60 16 Q92 16 88 50 L96 80 L76 66 L74 86 L60 72 L46 86 L44 66 L24 80 Z" fill="#0f172a"/><circle cx="51" cy="50" r="2.6" fill="#f8fafc"/><circle cx="51" cy="50" r="1.4" fill="#0f172a"/><circle cx="69" cy="50" r="2.6" fill="#f8fafc"/><circle cx="69" cy="50" r="1.4" fill="#0f172a"/>', '#e0f2fe') },
+    { cat: '髪型：シルエット', field: 'hairStyle', tier: 'マイナー', img: './assets/hair_silhouette_mullet.jpg', name: 'マレットヘア', vibe: 'レトロ・ストリート・反骨', desc: 'サイドや前髪を短く刈り上げ、襟足だけをしっかり長く残した極端な段差のシルエット。',
+      svg: svgBox('<path d="M40 50 L36 92 L84 92 L80 50 Z" fill="#334155"/><circle cx="60" cy="46" r="22" fill="#fde68a"/><path d="M38 42 Q38 18 60 18 Q82 18 82 42 L76 34 L44 34 Z" fill="#334155"/><circle cx="51" cy="48" r="2.5" fill="#0f172a"/><circle cx="69" cy="48" r="2.5" fill="#0f172a"/>', '#e2e8f0') },
+    { cat: '髪型：シルエット', field: 'hairStyle', tier: 'マイナー', img: './assets/hair_silhouette_jellyfish.jpg', name: 'クラゲカット（ジェリーフィッシュヘア）', vibe: 'サブカル・個性的・ツートン映え', desc: '上部は丸みのあるボブ、下部の襟足だけ長く残した二層構造。マレットより上下の境界線がはっきりしている。',
+      svg: svgBox('<path d="M28 54 L22 92 L98 92 L92 54 Z" fill="#be123c"/><path d="M28 46 Q28 16 60 16 Q92 16 92 46 L94 60 L26 60 Z" fill="#1e293b"/><circle cx="60" cy="48" r="19" fill="#fde68a"/><path d="M36 46 Q36 22 60 22 Q84 22 84 46 L80 38 L40 38 Z" fill="#1e293b"/><circle cx="51" cy="50" r="2.4" fill="#0f172a"/><circle cx="69" cy="50" r="2.4" fill="#0f172a"/>', '#ffe4e6') },
+
+    // === 髪型：サイド・後ろ髪・結び方 ===
+    { cat: '髪型：結び方・サイド', field: 'hairStyle', tier: 'メジャー', img: './assets/hair_style_ponytail.jpg', name: 'ポニーテール', vibe: '活発・凛々しい・騎士/運動部', desc: '後ろで高く結んだ王道ヘア。アクションシーンでの髪の揺れが映える。',
+      svg: svgBox('<path d="M78 30 Q104 28 100 68 Q92 52 78 44 Z" fill="#7c2d12"/><circle cx="60" cy="50" r="22" fill="#fde68a"/><path d="M35 50 Q34 22 60 22 Q86 22 85 50 Q72 34 60 36 Q48 34 35 50 Z" fill="#7c2d12"/><circle cx="79" cy="36" r="5" fill="#f43f5e"/><circle cx="51" cy="52" r="2.6" fill="#0f172a"/><circle cx="69" cy="52" r="2.6" fill="#0f172a"/>', '#fff7ed') },
+    { cat: '髪型：結び方・サイド', field: 'hairStyle', tier: 'メジャー', img: './assets/hair_style_twintails.jpg', name: 'ツインテール', vibe: 'ポップ・元気・小悪魔', desc: '左右で結んだシルエット。高さや結び方で印象が大きく変わる。',
+      svg: svgBox('<path d="M34 38 Q12 40 16 82 Q28 66 36 52 Z" fill="#be185d"/><path d="M86 38 Q108 40 104 82 Q92 66 84 52 Z" fill="#be185d"/><circle cx="60" cy="48" r="22" fill="#fde68a"/><path d="M36 48 Q35 20 60 20 Q85 20 84 48 Q70 32 60 34 Q50 32 36 48 Z" fill="#be185d"/><circle cx="35" cy="42" r="4" fill="#fbbf24"/><circle cx="85" cy="42" r="4" fill="#fbbf24"/><circle cx="51" cy="50" r="2.6" fill="#0f172a"/><circle cx="69" cy="50" r="2.6" fill="#0f172a"/>', '#fdf2f8') },
+    { cat: '髪型：結び方・サイド', field: 'hairStyle', tier: 'マイナー', img: './assets/hair_style_hime_cut.jpg', name: '姫カット・ロング', vibe: '和風・高貴・古典的', desc: '頬横のサイドを短く水平に切り揃え、後ろを長く流す優美なスタイル。',
+      svg: svgBox('<path d="M28 42 L26 92 L94 92 L92 42 Q60 14 28 42 Z" fill="#1e1b4b"/><circle cx="60" cy="46" r="20" fill="#fde68a"/><path d="M36 46 L36 66 L44 66 L44 42 Q60 26 76 42 L76 66 L84 66 L84 46 Q84 22 60 22 Q36 22 36 46 Z" fill="#1e1b4b"/><circle cx="52" cy="48" r="2.4" fill="#0f172a"/><circle cx="68" cy="48" r="2.4" fill="#0f172a"/>', '#eef2ff') },
+
+    // === 服装：系統・アウター ===
+    { cat: '服装：系統・アウター', field: 'outfit', tier: 'メジャー', img: './assets/outfit_ivy_trad.jpg', name: 'アイビー／トラッド', vibe: '知的・優等生・定番キャンパス', desc: '1950年代米国東部発祥。ボタンダウンシャツ、チノパン、紺ブレザー、ローファーを軸にした控えめ配色。',
+      svg: svgBox('<path d="M34 22 L86 22 L90 88 L30 88 Z" fill="#1e3a8a"/><path d="M50 22 L60 50 L70 22 Z" fill="#ffffff"/><path d="M54 24 L60 44 L66 24" stroke="#b91c1c" stroke-width="3" fill="none"/><circle cx="60" cy="60" r="2.5" fill="#eab308"/><circle cx="60" cy="72" r="2.5" fill="#eab308"/>', '#dbeafe') },
+    { cat: '服装：系統・アウター', field: 'outfit', tier: 'メジャー', img: './assets/outfit_gorpcore.jpg', name: 'ゴープコア', vibe: 'アウトドア・アクティブ・現代', desc: '登山・アウトドア装備（防水シェルジャケット・ワイドパンツ・トレイルシューズ）を街着に落とし込む系統。',
+      svg: svgBox('<path d="M30 28 L90 28 L96 86 L24 86 Z" fill="#0f766e"/><path d="M46 28 L60 18 L74 28 Z" fill="#115e59"/><line x1="60" y1="28" x2="60" y2="86" stroke="#facc15" stroke-width="3"/><rect x="36" y="54" width="16" height="12" rx="2" fill="#115e59"/>', '#ccfbf1') },
+    { cat: '服装：系統・アウター', field: 'outfit', tier: 'マイナー', img: './assets/outfit_dark_academia.jpg', name: 'ダーク・アカデミア', vibe: '文学的・退廃美・古書/寄宿舎', desc: 'ツイードのチェックブレザーやウールコート、茶・グレー・生成りなど落ち着いた質感で組む古典的知性スタイル。',
+      svg: svgBox('<path d="M34 22 L86 22 L92 90 L28 90 Z" fill="#451a03"/><path d="M50 22 L60 46 L70 22 Z" fill="#fef3c7"/><path d="M40 22 L52 46 L34 38 Z M80 22 L68 46 L86 38 Z" fill="#78350f"/><line x1="36" y1="62" x2="84" y2="62" stroke="#92400e" stroke-width="2" stroke-dasharray="4 3"/>', '#fef3c7') },
+    { cat: '服装：系統・アウター', field: 'outfit', tier: 'マイナー', img: './assets/outfit_techwear.jpg', name: 'テックウェア', vibe: '近未来・機能美・都市潜伏', desc: '黒基調の防水シェル・止水ジップ・ハーネスベルトなど機能ディテールを前面に出したシャープなシルエット。',
+      svg: svgBox('<path d="M34 22 L86 22 L90 88 L30 88 Z" fill="#09090b"/><line x1="60" y1="22" x2="60" y2="88" stroke="#38bdf8" stroke-width="2"/><path d="M30 48 L90 60" stroke="#52525b" stroke-width="5"/><rect x="52" y="48" width="16" height="10" rx="2" fill="#27272a" stroke="#71717a"/>', '#e4e4e7') },
+    { cat: '服装：系統・アウター', field: 'outfit', tier: 'メジャー', img: './assets/outfit_long_coat.jpg', name: 'ロングコート（トレンチ/マント）', vibe: '探偵・軍人・ミステリー', desc: '縦のラインを強調し、佇まいに重厚感と陰影を生む鉄板アウター。',
+      svg: svgBox('<path d="M38 22 L82 22 L92 92 L28 92 Z" fill="#334155"/><path d="M52 22 L60 44 L68 22 Z" fill="#f8fafc"/><path d="M40 22 L52 46 L34 38 Z M80 22 L68 46 L86 38 Z" fill="#475569"/><rect x="34" y="58" width="52" height="5" fill="#1e293b"/>', '#e2e8f0') },
+    { cat: '服装：系統・アウター', field: 'outfit', tier: 'メジャー', img: './assets/outfit_haori.jpg', name: '和装・羽織', vibe: '時代物・和ファンタジー', desc: '襟合わせと広い袖、羽織紐の差し色で格式や妖しさを自在に表現。',
+      svg: svgBox('<path d="M28 24 L92 24 L96 86 L24 86 Z" fill="#0f766e"/><path d="M48 24 L60 48 L72 24 L72 86 L48 86 Z" fill="#f1f5f9"/><line x1="48" y1="24" x2="66" y2="56" stroke="#1e293b" stroke-width="3"/><line x1="72" y1="24" x2="54" y2="56" stroke="#1e293b" stroke-width="3"/><rect x="48" y="60" width="24" height="10" fill="#be123c"/>', '#ecfdf5') },
+
+    // === 服装：トップス・ディテール ===
+    { cat: '服装：トップス・詳細', field: 'outfit', tier: 'メジャー', img: './assets/outfit_oversized_hoodie.jpg', name: 'オーバーサイズパーカー', vibe: 'カジュアル・脱力・現代', desc: 'フードとゆるい袖で親しみやすさや気だるげな距離感を演出。',
+      svg: svgBox('<path d="M28 32 Q60 14 92 32 L98 86 L78 86 L76 52 L76 88 L44 88 L44 52 L42 86 L22 86 Z" fill="#64748b"/><path d="M46 28 Q60 40 74 28 Q60 18 46 28 Z" fill="#475569"/><line x1="55" y1="36" x2="55" y2="54" stroke="#f8fafc" stroke-width="2"/><line x1="65" y1="36" x2="65" y2="54" stroke="#f8fafc" stroke-width="2"/>', '#f8fafc') },
+    { cat: '服装：トップス・詳細', field: 'outfit', tier: 'マイナー', img: './assets/outfit_gothic_blouse.jpg', name: 'ゴシック・ブラウス（立ち襟/フリル）', vibe: '耽美・貴族・幻想', desc: 'ジャボ・レース・ボリューム袖で非日常の格式と陰影を引き立てるトップス。',
+      svg: svgBox('<path d="M44 20 L76 20 L88 86 L32 86 Z" fill="#18181b"/><path d="M52 20 L60 48 L68 20 Z" fill="#f8fafc"/><path d="M42 54 Q60 66 78 54" stroke="#991b1b" stroke-width="4" fill="none"/><circle cx="60" cy="36" r="4" fill="#dc2626"/>', '#f4f4f5') },
+
+    // === 髪飾り ===
+    { cat: '髪飾り', field: 'details', tier: 'メジャー', img: './assets/hairacc_ribbon_barrette.jpg', name: 'リボン・バレッタ', vibe: '可憐・クラシカル・学園', desc: '結び目やサイドに添えるだけでキャラのテーマカラーを象徴できる万能髪飾り。',
+      svg: svgBox('<path d="M60 50 L28 32 Q22 50 28 68 Z" fill="#e11d48"/><path d="M60 50 L92 32 Q98 50 92 68 Z" fill="#e11d48"/><path d="M56 56 L42 86 L54 82 L60 60 L66 82 L78 86 L64 56 Z" fill="#be123c"/><circle cx="60" cy="50" r="8" fill="#fb7185"/>', '#fff1f2') },
+    { cat: '髪飾り', field: 'details', tier: 'マイナー', img: './assets/hairacc_kanzashi.jpg', name: 'かんざし（玉簪・花簪）', vibe: '和装・妖艶・格式', desc: 'まとめ髪に挿す伝統的な髪飾り。揺れる下がり飾りで所作の優雅さを強調。',
+      svg: svgBox('<line x1="22" y1="78" x2="92" y2="26" stroke="#78350f" stroke-width="5" stroke-linecap="round"/><circle cx="76" cy="38" r="12" fill="#dc2626"/><circle cx="76" cy="38" r="5" fill="#fbbf24"/><line x1="76" y1="50" x2="76" y2="82" stroke="#eab308" stroke-width="2"/><circle cx="76" cy="84" r="3.5" fill="#fde047"/>', '#fef3c7') },
+    { cat: '髪飾り', field: 'details', tier: 'メジャー', img: './assets/hairacc_beret.jpg', name: 'ベレー帽', vibe: '芸術家・レトロ・探偵/学生', desc: '斜めに浅く被るとシルエットに柔らかさと物語性が生まれる帽子。',
+      svg: svgBox('<ellipse cx="60" cy="54" rx="40" ry="20" fill="#334155"/><path d="M36 58 Q60 68 84 58 L82 66 Q60 76 38 66 Z" fill="#0f172a"/><line x1="60" y1="34" x2="64" y2="24" stroke="#0f172a" stroke-width="4" stroke-linecap="round"/>', '#f1f5f9') },
+
+    // === アクセサリー ===
+    { cat: 'アクセサリー', field: 'details', tier: 'メジャー', img: './assets/acc_glasses.jpg', name: '眼鏡（リムレス/アンダーリム）', vibe: '知的・観察眼・裏切り者', desc: '知性と距離感を出す王道小物。光る描写で感情を隠す演出にも。',
+      svg: svgBox('<circle cx="44" cy="50" r="14" fill="rgba(255,255,255,0.6)" stroke="#334155" stroke-width="3"/><circle cx="76" cy="50" r="14" fill="rgba(255,255,255,0.6)" stroke="#334155" stroke-width="3"/><line x1="58" y1="50" x2="62" y2="50" stroke="#334155" stroke-width="3"/><line x1="18" y1="46" x2="30" y2="46" stroke="#334155" stroke-width="3"/><line x1="90" y1="46" x2="102" y2="46" stroke="#334155" stroke-width="3"/>', '#f1f5f9') },
+    { cat: 'アクセサリー', field: 'details', tier: 'メジャー', img: './assets/acc_ear_cuff.jpg', name: '片耳ピアス・イヤーカフ', vibe: '反骨・都会的・色気', desc: 'さりげない非対称のアクセント。横顔の描写で存在感を放つ。',
+      svg: svgBox('<circle cx="60" cy="50" r="24" fill="#fde68a"/><path d="M36 50 Q36 22 60 22 Q82 22 82 42 L74 44 Q60 32 36 50 Z" fill="#1e293b"/><circle cx="38" cy="54" r="5" fill="#fde68a"/><circle cx="36" cy="64" r="3" fill="#eab308"/><circle cx="36" cy="70" r="2" fill="#eab308"/>', '#fef9c3') },
+    { cat: 'アクセサリー', field: 'details', tier: 'マイナー', img: './assets/acc_choker.jpg', name: 'チョーカー・チェーンネックレス', vibe: '退廃・束縛・モード', desc: '首元に細い線と金具を置くことで、視線を顔まわりへ誘導しつつ色気や設定の伏線を添えられる。',
+      svg: svgBox('<path d="M26 42 Q60 60 94 42" stroke="#0f172a" stroke-width="7" fill="none"/><circle cx="60" cy="52" r="7" fill="none" stroke="#cbd5e1" stroke-width="3"/><circle cx="60" cy="66" r="4" fill="#e11d48"/>', '#f4f4f5') },
+
+    // === 下着・インナー（衣装設計・重ね着資料） ===
+    { cat: '下着・インナー', field: 'details', tier: 'メジャー', img: './assets/inner_turtleneck_sheer.jpg', name: 'タートルネック・シアートップス', vibe: '知的・レイヤード・冬/モード', desc: 'ジャケットやシャツの下に仕込む定番インナー。首元のカバー面積や透け感で上品さと色気を両立。',
+      svg: svgBox('<path d="M48 18 L72 18 L72 32 L92 38 L86 88 L34 88 L28 38 L48 32 Z" fill="#334155"/><line x1="48" y1="25" x2="72" y2="25" stroke="#64748b" stroke-width="2"/>', '#e2e8f0') },
+    { cat: '下着・インナー', field: 'details', tier: 'メジャー', img: './assets/inner_lace_camisole.jpg', name: 'レース縁キャミソール（見せるインナー）', vibe: '繊細・フェミニン・重ね着', desc: 'カーディガンや透けシャツの内側に合わせるデザイン資料向けインナー。肩紐の細さとレースで軽さを演出。',
+      svg: svgBox('<line x1="42" y1="18" x2="42" y2="40" stroke="#94a3b8" stroke-width="2.5"/><line x1="78" y1="18" x2="78" y2="40" stroke="#94a3b8" stroke-width="2.5"/><path d="M36 40 Q60 50 84 40 L82 86 L38 86 Z" fill="#f8fafc" stroke="#cbd5e1" stroke-width="2"/><path d="M36 40 Q48 48 60 40 Q72 48 84 40" stroke="#e2e8f0" stroke-width="4" fill="none"/>', '#fdf2f8') },
+    { cat: '下着・インナー', field: 'details', tier: 'マイナー', img: './assets/inner_sporty_halftop.jpg', name: 'スポーティーインナー（ハーフトップ）', vibe: '機能的・アスリート・SF/戦闘服', desc: '戦闘スーツやテックウェアの下着・ベースレイヤーとしてリアリティを出すシンプル構造。',
+      svg: svgBox('<path d="M38 22 L48 22 L52 40 L68 40 L72 22 L82 22 L86 68 L34 68 Z" fill="#1e293b"/><rect x="34" y="64" width="52" height="10" fill="#475569"/>', '#e0f2fe') },
+
+    // === 靴下・レッグウェア ===
+    { cat: '靴下・レッグウェア', field: 'details', tier: 'メジャー', img: './assets/socks_kneehigh.jpg', name: 'ハイソックス・ニーハイ', vibe: '学園・王道・脚長バランス', desc: '膝下〜膝上の定番丈。紺・黒・白の配色やワンポイント刺繍で所属や性格を表現できる。',
+      svg: svgBox('<rect x="34" y="18" width="18" height="62" rx="4" fill="#1e293b"/><path d="M34 72 L34 82 Q34 88 46 88 L56 88 Q56 76 52 72 Z" fill="#1e293b"/><rect x="68" y="18" width="18" height="62" rx="4" fill="#1e293b"/><path d="M68 72 L68 82 Q68 88 80 88 L90 88 Q90 76 86 72 Z" fill="#1e293b"/><rect x="34" y="24" width="18" height="4" fill="#f8fafc"/><rect x="68" y="24" width="18" height="4" fill="#f8fafc"/>', '#f1f5f9') },
+    { cat: '靴下・レッグウェア', field: 'details', tier: 'メジャー', img: './assets/socks_sheer_pattern_tights.jpg', name: 'シアータイツ・柄タイツ', vibe: '大人・ミステリアス・秋冬', desc: 'デニール（透け感）の違いで清楚にも退廃的にも変化するレッグウェア。',
+      svg: svgBox('<path d="M36 16 L84 16 L76 86 L62 86 L60 44 L58 86 L44 86 Z" fill="#334155" opacity="0.72"/><line x1="48" y1="20" x2="48" y2="82" stroke="#0f172a" stroke-width="1" stroke-dasharray="3 3"/><line x1="72" y1="20" x2="72" y2="82" stroke="#0f172a" stroke-width="1" stroke-dasharray="3 3"/>', '#e2e8f0') },
+    { cat: '靴下・レッグウェア', field: 'details', tier: 'マイナー', img: './assets/socks_leg_warmers.jpg', name: 'レッグウォーマー・ルーズソックス', vibe: 'Y2K・サブカル・ストリート', desc: '足元にボリュームを集中させることで、トップスとの対比や可愛らしいバランスを生む。',
+      svg: svgBox('<path d="M34 32 Q28 46 36 58 Q28 70 34 84 L56 84 Q62 70 54 58 Q62 46 56 32 Z" fill="#f8fafc" stroke="#cbd5e1" stroke-width="2"/><path d="M66 32 Q60 46 68 58 Q60 70 66 84 L88 84 Q94 70 86 58 Q94 46 88 32 Z" fill="#f8fafc" stroke="#cbd5e1" stroke-width="2"/>', '#fef3c7') },
+
+    // === 靴・フットウェア ===
+    { cat: '靴・フットウェア', field: 'details', tier: 'メジャー', img: './assets/shoes_loafer.jpg', name: 'ローファー', vibe: 'アイビー・学園・きちんと感', desc: '甲のサドルやコイン飾りが特徴。トラッド・学生服・きれいめ私服の王道革靴。',
+      svg: svgBox('<path d="M24 58 Q24 44 42 44 L58 48 L96 62 Q102 74 90 78 L28 78 Q22 72 24 58 Z" fill="#451a03"/><rect x="26" y="74" width="66" height="6" rx="2" fill="#1c1917"/><rect x="52" y="48" width="14" height="10" rx="2" fill="#78350f"/>', '#fef3c7') },
+    { cat: '靴・フットウェア', field: 'details', tier: 'メジャー', img: './assets/shoes_combat_boots.jpg', name: '厚底コンバットブーツ', vibe: 'モード・ロック・テックウェア', desc: '編み上げと重厚なソールで足元を引き締めるブーツ。軍服風・サブカル・ダーク系とも好相性。',
+      svg: svgBox('<path d="M34 18 L60 18 L62 56 L94 64 Q98 76 90 80 L30 80 Z" fill="#09090b"/><rect x="28" y="76" width="66" height="9" rx="2" fill="#27272a"/><line x1="42" y1="26" x2="56" y2="26" stroke="#a1a1aa" stroke-width="2"/><line x1="42" y1="36" x2="56" y2="36" stroke="#a1a1aa" stroke-width="2"/><line x1="42" y1="46" x2="56" y2="46" stroke="#a1a1aa" stroke-width="2"/>', '#e4e4e7') },
+    { cat: '靴・フットウェア', field: 'details', tier: 'マイナー', img: './assets/shoes_trail.jpg', name: 'トレイルシューズ', vibe: 'ゴープコア・機動力・冒険', desc: '凹凸のあるソールと配色の切り替えが特徴。現代異能・アウトドア・都会探索キャラに説得力が出る。',
+      svg: svgBox('<path d="M24 58 L38 40 L60 46 L94 62 Q100 72 90 78 L26 78 Z" fill="#0f766e"/><path d="M26 72 L94 72 L92 80 L28 80 Z" fill="#facc15"/><path d="M48 48 L66 64" stroke="#ffffff" stroke-width="4"/>', '#ccfbf1') },
+    { cat: '靴・フットウェア', field: 'details', tier: 'マイナー', img: './assets/shoes_zori_geta.jpg', name: '草履・下駄', vibe: '和装・時代物・怪異', desc: '鼻緒の色と台の木目・塗りで身分やキャラクターの季節感を伝えられる伝統履物。',
+      svg: svgBox('<rect x="24" y="56" width="72" height="10" rx="4" fill="#d97706"/><rect x="34" y="66" width="12" height="14" fill="#92400e"/><rect x="74" y="66" width="12" height="14" fill="#92400e"/><path d="M60 56 Q44 34 38 56 M60 56 Q76 34 82 56" stroke="#dc2626" stroke-width="5" fill="none"/>', '#fef3c7') },
+
+    // === 髪型：質感・歴史的ヴィンテージ（2026-12-19トレンド配信参照） ===
+    { cat: '髪型：質感・パーマ', field: 'hairStyle', tier: 'マイナー', img: './assets/hair_texture_finger_wave.jpg', name: 'フィンガーウェーブ', vibe: 'クラシック・1920s・艶感', desc: '指とコームでS字の波模様を肌に張り付けるよう整えたレトロスタイル。爵位・洋館・探偵・ジャズ時代キャラに最適。',
+      svg: svgBox('<circle cx="60" cy="52" r="24" fill="#fde68a"/><path d="M32 48 Q42 20 60 22 Q78 20 88 48 Q78 36 68 42 Q58 32 48 44 Q38 38 32 48 Z" fill="#1e293b"/><path d="M36 32 Q50 24 62 32 T84 32" stroke="#64748b" stroke-width="2.5" fill="none"/><circle cx="51" cy="54" r="2.5" fill="#0f172a"/><circle cx="69" cy="54" r="2.5" fill="#0f172a"/>', '#fef3c7') },
+    { cat: '髪型：結び方・サイド', field: 'hairStyle', tier: 'マイナー', img: './assets/hair_style_gibson_tuck.jpg', name: 'ギブソンタック', vibe: '上品・古典・執事/女将/令嬢', desc: '後頭部低めの位置で髪を内側にロールしてまとめる優美なアップヘア。首元がすっきり見え髪飾りが映える。',
+      svg: svgBox('<circle cx="60" cy="48" r="22" fill="#fde68a"/><path d="M34 48 Q34 20 60 20 Q86 20 86 48 Q74 34 60 36 Q46 34 34 48 Z" fill="#451a03"/><ellipse cx="60" cy="76" rx="22" ry="10" fill="#451a03"/><circle cx="60" cy="68" r="4" fill="#fbbf24"/><circle cx="51" cy="50" r="2.4" fill="#0f172a"/><circle cx="69" cy="50" r="2.4" fill="#0f172a"/>', '#fef9c3') },
+    { cat: '髪型：結び方・サイド', field: 'hairStyle', tier: 'マイナー', img: './assets/hair_style_victory_rolls.jpg', name: 'ヴィクトリーロール', vibe: '1940s・華やか・レトロ軍/ダイナー', desc: '前髪やサイドを筒状に内巻きに大きく立ち上げるヴィンテージ造形。強い個性とクラシックな華やぎが出る。',
+      svg: svgBox('<ellipse cx="44" cy="24" rx="14" ry="10" fill="#7c2d12"/><ellipse cx="76" cy="24" rx="14" ry="10" fill="#7c2d12"/><circle cx="60" cy="52" r="22" fill="#fde68a"/><path d="M36 52 Q36 28 60 28 Q84 28 84 52 Z" fill="#7c2d12"/><circle cx="51" cy="54" r="2.5" fill="#0f172a"/><circle cx="69" cy="54" r="2.5" fill="#0f172a"/>', '#ffe4e6') },
+    // === 服装：襟・裾ディテール / 系統（2026-12-19トレンド配信参照） ===
+    { cat: '服装：トップス・詳細', field: 'outfit', tier: 'マイナー', img: './assets/outfit_jabot_collar.jpg', name: 'ジャボカラー', vibe: '貴族・聖職者・古典探偵', desc: '胸元へ縦に重ね落ちるフリル・レースの襟飾り。ジャケットやベストの下から覗かせるだけで時代感と気品を強調。',
+      svg: svgBox('<path d="M36 22 L84 22 L90 88 L30 88 Z" fill="#1e293b"/><path d="M50 22 L60 64 L70 22 Z" fill="#f8fafc"/><path d="M52 30 Q60 36 68 30 M50 40 Q60 46 70 40 M53 50 Q60 56 67 50" stroke="#cbd5e1" stroke-width="3" fill="none"/><circle cx="60" cy="28" r="4" fill="#b91c1c"/>', '#f1f5f9') },
+    { cat: '服装：トップス・詳細', field: 'outfit', tier: 'メジャー', img: './assets/outfit_peplum_hem.jpg', name: 'ペプラム裾', vibe: 'フェミニン・くびれ強調・クラシカル', desc: 'ウエストで絞って裾だけふわっと広がる切り替えシルエット。腰位置を高く見せて華やかな印象になる。',
+      svg: svgBox('<path d="M44 20 L76 20 L70 52 L90 86 L30 86 L50 52 Z" fill="#be123c"/><line x1="50" y1="52" x2="70" y2="52" stroke="#fda4af" stroke-width="4"/>', '#fff1f2') },
+    { cat: '服装：系統・アウター', field: 'outfit', tier: 'メジャー', img: './assets/outfit_cottagecore.jpg', name: 'コテージコア', vibe: '自然・素朴・癒やし/薬師/田園', desc: '生成りリネン、小花柄、エプロン、パフスリーブなどで田舎の穏やかな暮らしとファンタジー感を両立する系統。',
+      svg: svgBox('<path d="M38 22 L82 22 L94 90 L26 90 Z" fill="#fef3c7"/><path d="M44 48 L76 48 L80 90 L40 90 Z" fill="#ffffff" stroke="#d6d3d1" stroke-width="2"/><path d="M38 22 Q60 38 82 22" stroke="#84cc16" stroke-width="4" fill="none"/>', '#ecfccb') },
+    { cat: '服装：系統・アウター', field: 'outfit', tier: 'マイナー', img: './assets/outfit_opium.jpg', name: 'オピウム（Opium）', vibe: '漆黒・アヴァンギャルド・退廃ロック', desc: 'オールブラックに極端なレイヤード・レザー・ダメージ感・シルバー金具を合わせたダークストリート系。',
+      svg: svgBox('<path d="M30 22 L90 22 L94 90 L26 90 Z" fill="#09090b"/><path d="M38 28 L82 48 M34 52 L86 72" stroke="#3f3f46" stroke-width="4"/><circle cx="60" cy="40" r="5" fill="none" stroke="#e4e4e7" stroke-width="2"/>', '#e4e4e7') },
+    // === 下着・インナー / 靴下（2026-12-19トレンド配信参照） ===
+    { cat: '下着・インナー', field: 'details', tier: 'メジャー', img: './assets/inner_tube_top.jpg', name: 'チューブトップ／バンドゥ', vibe: '軽やか・レイヤード・夏/シアーインナー', desc: '肩紐のない筒状インナー。シアーシャツやオフショルダー、羽織物の下に合わせる衣装設計でスッキリ見える。',
+      svg: svgBox('<rect x="30" y="34" width="60" height="36" rx="6" fill="#334155"/><line x1="32" y1="40" x2="88" y2="40" stroke="#64748b" stroke-width="2"/>', '#f1f5f9') },
+    { cat: '下着・インナー', field: 'details', tier: 'マイナー', img: './assets/inner_petticoat.jpg', name: 'ペチコート（パニエ下地）', vibe: 'ボリューム・貴族/ロリータ/ドレス設計', desc: 'スカートの内側に重ねて膨らみと透け防止を両立させる下地。裾のフリルを少し覗かせる着こなしも定番。',
+      svg: svgBox('<path d="M40 24 L80 24 L96 84 L24 84 Z" fill="#ffffff" stroke="#cbd5e1" stroke-width="2"/><path d="M24 84 Q34 74 44 84 Q54 74 64 84 Q74 74 84 84 Q90 78 96 84" stroke="#cbd5e1" stroke-width="2.5" fill="none"/>', '#fdf2f8') },
+    { cat: '靴下・レッグウェア', field: 'details', tier: 'マイナー', img: './assets/socks_tabi.jpg', name: 'タビソックス（足袋靴下）', vibe: '和モダン・草履/下駄対応・忍/職人気質', desc: '親指が分かれた二股構造の靴下。草履・下駄・雪駄だけでなくスニーカーと合わせる和モダン表現にも重宝。',
+      svg: svgBox('<path d="M36 20 L58 20 L58 68 Q62 82 54 84 L46 84 L44 74 L42 84 Q32 84 36 68 Z" fill="#1e293b"/><path d="M66 20 L88 20 L88 68 Q92 82 84 84 L76 84 L74 74 L72 84 Q62 84 66 68 Z" fill="#1e293b"/>', '#ecfdf5') },
+
+    // === 髪型・服装・ボトムス（2026-12-20トレンド配信参照） ===
+    { cat: '髪型：シルエット', field: 'hairStyle', tier: 'メジャー', img: './assets/hair_silhouette_fade.jpg', name: 'フェードカット', vibe: '清潔感・精悍・バーバー系', desc: '襟足・サイドをグラデーション状に短く刈り上げ、トップへ自然に繋ぐシャープなスタイル。軍人・アスリート・現代男性キャラに最適。',
+      svg: svgBox('<circle cx="60" cy="50" r="22" fill="#fde68a"/><path d="M38 42 Q38 18 60 18 Q82 18 82 42 L80 34 Q60 28 40 34 Z" fill="#1e293b"/><rect x="38" y="40" width="5" height="16" fill="#64748b" opacity="0.5"/><rect x="77" y="40" width="5" height="16" fill="#64748b" opacity="0.5"/><circle cx="51" cy="52" r="2.5" fill="#0f172a"/><circle cx="69" cy="52" r="2.5" fill="#0f172a"/>', '#e0f2fe') },
+    { cat: '髪型：結び方・サイド', field: 'hairStyle', tier: 'メジャー', img: './assets/hair_style_man_bun.jpg', name: 'マンバン', vibe: '色気・余裕・職人/侍/クリエイター', desc: '長めのトップ〜後ろ髪を後頭部で一つに小さくまとめたお団子ヘア。サイドを刈り上げたツーブロックとも好相性。',
+      svg: svgBox('<circle cx="60" cy="20" r="10" fill="#334155"/><circle cx="60" cy="50" r="22" fill="#fde68a"/><path d="M38 46 Q38 22 60 22 Q82 22 82 46 Q68 34 60 36 Q52 34 38 46 Z" fill="#334155"/><circle cx="51" cy="52" r="2.5" fill="#0f172a"/><circle cx="69" cy="52" r="2.5" fill="#0f172a"/>', '#f1f5f9') },
+    { cat: '髪型：質感・パーマ', field: 'hairStyle', tier: 'マイナー', img: './assets/hair_texture_dreadlocks.jpg', name: 'ドレッドロックス', vibe: '自由・アウトロー・音楽/旅人', desc: '髪を束状に絡め編んだ縄状のテクスチャ。シルエットの圧倒的存在感と文化・歴史的な背景を宿しやすい。',
+      svg: svgBox('<path d="M32 34 L24 90 M42 30 L36 90 M52 28 L48 88 M68 28 L72 88 M78 30 L84 90 M88 34 L96 90" stroke="#451a03" stroke-width="6" stroke-linecap="round"/><circle cx="60" cy="48" r="20" fill="#fde68a"/><path d="M36 42 Q36 20 60 20 Q84 20 84 42 Z" fill="#451a03"/><circle cx="52" cy="50" r="2.4" fill="#0f172a"/><circle cx="68" cy="50" r="2.4" fill="#0f172a"/>', '#fef3c7') },
+    { cat: '服装：トップス・詳細', field: 'outfit', tier: 'マイナー', img: './assets/outfit_epaulette_gunflap.jpg', name: 'エポレット＆ガンフラップ', vibe: '軍服・探偵・クラシカル防衛', desc: 'トレンチコートの肩章（エポレット）と右胸の当て布（ガンフラップ）。機能由来の陰影が説得力と重厚感を生む。',
+      svg: svgBox('<path d="M36 22 L84 22 L90 88 L30 88 Z" fill="#b45309"/><path d="M30 22 L46 22 L46 28 L30 28 Z M74 22 L90 22 L90 28 L74 28 Z" fill="#78350f"/><path d="M62 24 L84 24 L84 52 L62 46 Z" fill="#92400e"/>', '#fef3c7') },
+    { cat: '服装：トップス・詳細', field: 'outfit', tier: 'マイナー', img: './assets/outfit_dog_ear_collar.jpg', name: 'ドッグイヤー襟', vibe: '英国レトロ・スイングトップ・探偵休日', desc: '犬の垂れ耳のように先端が折り返ったスタンドカラー。ブルゾンやカジュアルジャケットに知的な渋さを添える。',
+      svg: svgBox('<path d="M32 30 L88 30 L92 86 L28 86 Z" fill="#1e3a8a"/><path d="M44 22 L60 32 L76 22 L80 34 L60 40 L40 34 Z" fill="#1e40af"/><line x1="60" y1="36" x2="60" y2="86" stroke="#cbd5e1" stroke-width="2"/>', '#dbeafe') },
+    { cat: '服装：ボトムス', field: 'outfit', tier: 'マイナー', img: './assets/outfit_kilt_skirt.jpg', name: 'キルトスカート', vibe: 'ケルト・伝統・パンク/学園ミックス', desc: 'タータンチェックと深いプリーツ、革ベルト留めが特徴の巻きスカート。男女問わず民族・ロック・トラッドに使える。',
+      svg: svgBox('<path d="M38 24 L82 24 L94 86 L26 86 Z" fill="#991b1b"/><line x1="38" y1="42" x2="82" y2="42" stroke="#18181b" stroke-width="3"/><line x1="34" y1="62" x2="88" y2="62" stroke="#18181b" stroke-width="3"/><line x1="50" y1="24" x2="46" y2="86" stroke="#166534" stroke-width="3"/><line x1="70" y1="24" x2="74" y2="86" stroke="#166534" stroke-width="3"/><rect x="38" y="24" width="44" height="6" fill="#451a03"/>', '#ffe4e6') },
+    { cat: '服装：系統・アウター', field: 'outfit', tier: 'メジャー', img: './assets/outfit_amekaji.jpg', name: 'アメカジ', vibe: '王道カジュアル・相棒/青春・実用', desc: 'デニム、スタジャン、ワークシャツ、チェックネルなどで組む米国由来のタフで親しみやすい日常スタイル。',
+      svg: svgBox('<path d="M32 24 L88 24 L92 86 L28 86 Z" fill="#1d4ed8"/><path d="M44 24 L60 48 L76 24 Z" fill="#f8fafc"/><rect x="36" y="64" width="48" height="22" fill="#334155"/><circle cx="60" cy="54" r="2.5" fill="#e2e8f0"/>', '#dbeafe') },
+    { cat: '服装：系統・アウター', field: 'outfit', tier: 'マイナー', img: './assets/outfit_cyberpunk_y3k.jpg', name: 'サイバーパンク／Y3K', vibe: '近未来・ネオン・電脳/メタリック', desc: 'メタリック素材、偏光カラー、バイザーや発光ラインで2000〜3000年代的SF観を表現する先鋭スタイル。',
+      svg: svgBox('<path d="M32 22 L88 22 L92 88 L28 88 Z" fill="#0f172a"/><path d="M32 36 L88 54 M32 62 L88 44" stroke="#22d3ee" stroke-width="3"/><path d="M42 22 L78 22 L72 34 L48 34 Z" fill="#e879f9"/>', '#020617') },
+
+    // === 髪型・服装・小物（2026-12-21トレンド配信参照） ===
+    { cat: '髪型：シルエット', field: 'hairStyle', tier: 'メジャー', img: './assets/hair_silhouette_pixie.jpg', name: 'ピクシーカット', vibe: '軽快・妖精的・中性/モード', desc: '耳周りと襟足を短く絞り、トップに軽やかな動きを残したショートヘア。活発にもクールにも振れる万能シルエット。',
+      svg: svgBox('<circle cx="60" cy="52" r="22" fill="#fde68a"/><path d="M36 46 Q36 18 60 18 Q84 18 84 46 L78 36 Q60 28 42 36 Z" fill="#475569"/><circle cx="51" cy="54" r="2.5" fill="#0f172a"/><circle cx="69" cy="54" r="2.5" fill="#0f172a"/>', '#f1f5f9') },
+    { cat: '髪型：結び方・サイド', field: 'hairStyle', tier: 'マイナー', img: './assets/hair_style_crown_braid.jpg', name: 'クラウンブレイド', vibe: '高貴・森の民・北欧/ファンタジー', desc: '三つ編みを頭囲に沿って冠状に巻き付けた華やかな編み込みヘア。旅人や姫騎士・聖女キャラの記号として強力。',
+      svg: svgBox('<circle cx="60" cy="52" r="22" fill="#fde68a"/><path d="M32 42 Q60 14 88 42" stroke="#d97706" stroke-width="10" fill="none" stroke-linecap="round"/><path d="M34 42 Q60 16 86 42" stroke="#fef3c7" stroke-width="2" fill="none" stroke-dasharray="4 4"/><circle cx="51" cy="54" r="2.5" fill="#0f172a"/><circle cx="69" cy="54" r="2.5" fill="#0f172a"/>', '#fef9c3') },
+    { cat: '髪型：結び方・サイド', field: 'hairStyle', tier: 'メジャー', img: './assets/hair_style_space_buns.jpg', name: 'スペースバン（お団子ツイン）', vibe: 'ポップ・近未来・チャイナ/Y2K', desc: '頭頂部左右に2つのお団子を作る愛嬌のあるシルエット。中華風からサイバー系・元気枠まで幅広く使える。',
+      svg: svgBox('<circle cx="38" cy="24" r="10" fill="#0f172a"/><circle cx="82" cy="24" r="10" fill="#0f172a"/><circle cx="60" cy="52" r="22" fill="#fde68a"/><path d="M36 48 Q36 22 60 22 Q84 22 84 48 L80 40 L40 40 Z" fill="#0f172a"/><circle cx="51" cy="54" r="2.5" fill="#0f172a"/><circle cx="69" cy="54" r="2.5" fill="#0f172a"/>', '#e0e7ff') },
+    { cat: '服装：トップス・詳細', field: 'outfit', tier: 'メジャー', img: './assets/outfit_peter_pan_collar.jpg', name: 'ピーターパンカラー', vibe: '可憐・クラシカル・少女/少年服', desc: '丸く平らな襟先が特徴の定番ディテール。ブラウスやワンピースに添えるだけで柔らかさと物語性が増す。',
+      svg: svgBox('<path d="M34 26 L86 26 L88 86 L32 86 Z" fill="#334155"/><path d="M38 26 Q48 44 60 32 Q72 44 82 26 Z" fill="#ffffff"/>', '#f8fafc') },
+    { cat: '服装：トップス・詳細', field: 'outfit', tier: 'マイナー', img: './assets/outfit_bell_sleeve.jpg', name: 'ベルスリーブ', vibe: '優雅・魔法使い・レトロボヘミアン', desc: '肘から手首にかけて鐘のように大きく広がる袖形。所作や杖を振るシーンでシルエットが美しく流れる。',
+      svg: svgBox('<path d="M44 22 L76 22 L72 86 L48 86 Z" fill="#4c1d95"/><path d="M44 22 L18 76 L38 78 L46 42 Z M76 22 L102 76 L82 78 L74 42 Z" fill="#5b21b6"/>', '#f5f3ff') },
+    { cat: '服装：系統・アウター', field: 'outfit', tier: 'マイナー', img: './assets/outfit_cape.jpg', name: 'ケープ（ショートマント）', vibe: '探偵・旅人・貴族/騎士', desc: '肩から胸・背中までを覆う袖なし外套。縦の重厚なマントより軽快で、上半身のシルエットに気品を出す。',
+      svg: svgBox('<path d="M48 20 L72 20 L98 68 Q60 80 22 68 Z" fill="#1e293b"/><circle cx="60" cy="24" r="4" fill="#eab308"/>', '#e2e8f0') },
+    { cat: '服装：ボトムス', field: 'outfit', tier: 'マイナー', img: './assets/outfit_jodhpurs.jpg', name: 'ジョッパーズ', vibe: '騎兵・探検家・スチームパンク', desc: '太もも周りにゆとりがあり膝下から足首へ急激に絞られた乗馬由来パンツ。ロングブーツとセットで映える。',
+      svg: svgBox('<path d="M38 18 L82 18 L92 52 L72 88 L62 88 L60 54 L58 88 L48 88 L28 52 Z" fill="#78350f"/>', '#fef3c7') },
+    { cat: '服装：系統・アウター', field: 'outfit', tier: 'マイナー', img: './assets/outfit_fairy_grunge.jpg', name: 'フェアリーグランジ', vibe: '退廃・妖精・くすみ/重ね着', desc: 'アースカラーやレース・ニット・ダメージ素材を層のように重ねる、幻想的かつ気だるげな海外発トレンド系統。',
+      svg: svgBox('<path d="M34 22 L86 22 L92 86 L28 86 Z" fill="#57534e"/><path d="M28 70 Q44 82 60 70 Q76 82 92 70 L92 88 L28 88 Z" fill="#a8a29e" opacity="0.8"/>', '#ecfccb') },
+    { cat: '髪飾り', field: 'details', tier: 'マイナー', img: './assets/hairacc_bonnet.jpg', name: 'レースヘアドレス／ボンネット', vibe: 'ロリータ・古典・メイド/洋館', desc: '頭頂〜顎紐で顔まわりを額縁のように囲む布製ヘッドギア。クラシカルで非日常なキャラクターを一発で定義。',
+      svg: svgBox('<path d="M22 62 Q60 12 98 62 L86 68 Q60 32 34 68 Z" fill="#f8fafc" stroke="#cbd5e1" stroke-width="2"/><path d="M34 68 L28 90 M86 68 L92 90" stroke="#e11d48" stroke-width="3"/>', '#fff1f2') },
+    { cat: 'アクセサリー', field: 'details', tier: 'マイナー', img: './assets/acc_corset_belt.jpg', name: 'コルセットベルト', vibe: 'ウエスト強調・ゴシック・戦闘ドレス', desc: '腰周りを広く締め上げる編み上げ式ワイドベルト。シャツやワンピースに重ねるだけでメリハリが劇的に変化。',
+      svg: svgBox('<path d="M26 32 Q60 40 94 32 L88 72 Q60 66 32 72 Z" fill="#18181b"/><path d="M52 36 L68 48 L52 60 M68 36 L52 48 L68 60" stroke="#e2e8f0" stroke-width="2.5" fill="none"/>', '#f4f4f5') },
+    { cat: '靴・フットウェア', field: 'details', tier: 'メジャー', img: './assets/shoes_t_strap.jpg', name: 'Tストラップパンプス', vibe: 'レトロ・ガーリー・シアーソックス相性◎', desc: '足の甲を縦横に走るT字ストラップが特徴のクラシカル靴。シアーソックスやタイツと合わせると一気に上品。',
+      svg: svgBox('<path d="M24 58 Q28 46 46 48 L96 64 Q100 76 88 78 L28 78 Z" fill="#1e293b"/><path d="M52 48 L52 68 M38 56 L68 56" stroke="#cbd5e1" stroke-width="3" fill="none"/>', '#f1f5f9') },
+
+    // === 髪型・服装・小物・靴（2026-12-22トレンド配信参照） ===
+    { cat: '髪型：シルエット', field: 'hairStyle', tier: 'メジャー', img: './assets/hair_silhouette_butterfly_cut.jpg', name: 'バタフライカット', vibe: '華やか・小顔・トレンドロング', desc: '顔まわりに短い外巻きレイヤーを重ね、毛先を蝶の羽のように大きく動かす立体シルエット。',
+      svg: svgBox('<circle cx="60" cy="48" r="22" fill="#fde68a"/><path d="M24 54 Q18 22 60 18 Q102 22 96 54 Q88 76 96 90 L76 86 L60 72 L44 86 L24 90 Q32 76 24 54 Z" fill="#78350f"/><circle cx="51" cy="50" r="2.5" fill="#0f172a"/><circle cx="69" cy="50" r="2.5" fill="#0f172a"/>', '#fef3c7') },
+    { cat: '髪型：結び方・サイド', field: 'hairStyle', tier: 'メジャー', img: './assets/hair_style_bubble_braid.jpg', name: 'バブルブレイド', vibe: 'ポップ・アクティブ・今風アレンジ', desc: '結んだ髪束に等間隔でゴムを留めて丸み（バブル）を連ねたアレンジ。三つ編みより個性的で軽快。',
+      svg: svgBox('<circle cx="60" cy="34" r="16" fill="#fde68a"/><circle cx="60" cy="58" r="9" fill="#9a3412"/><circle cx="60" cy="72" r="8" fill="#9a3412"/><circle cx="60" cy="84" r="7" fill="#9a3412"/><path d="M44 34 Q44 16 60 16 Q76 16 76 34 Z" fill="#9a3412"/>', '#fff7ed') },
+    { cat: '髪型：質感・パーマ', field: 'hairStyle', tier: 'マイナー', img: './assets/hair_texture_box_braids.jpg', name: 'ボックスブレイズ', vibe: 'クール・ストリート・緻密な束感', desc: '頭皮を格子状に区切って細かく編み下ろしたスタイル。ドレッドと異なり整った三つ編み断面が特徴。',
+      svg: svgBox('<circle cx="60" cy="46" r="20" fill="#fde68a"/><path d="M36 30 L28 90 M46 28 L40 90 M56 26 L52 90 M64 26 L68 90 M74 28 L80 90 M84 30 L92 90" stroke="#18181b" stroke-width="4" stroke-dasharray="6 2"/>', '#e4e4e7') },
+    { cat: '服装：トップス・詳細', field: 'outfit', tier: 'マイナー', img: './assets/outfit_peak_lapel.jpg', name: 'ピークドラペル', vibe: '格式・威圧感・マフィア/執事/礼服', desc: '下襟の先端が上向きに鋭く尖った襟型。ノッチドラペルより華やかで権威や色気が出る。',
+      svg: svgBox('<path d="M34 22 L86 22 L90 88 L30 88 Z" fill="#0f172a"/><path d="M50 22 L60 54 L70 22 Z" fill="#f8fafc"/><path d="M36 22 L52 46 L42 14 Z M84 22 L68 46 L78 14 Z" fill="#1e293b"/>', '#e2e8f0') },
+    { cat: '服装：トップス・詳細', field: 'outfit', tier: 'マイナー', img: './assets/outfit_mandarin_collar.jpg', name: 'マンダリンカラー（チャイナ襟）', vibe: '中華・静謐・修道/師範/軍服', desc: '首に沿う低い立ち襟。チャイナボタンやブローチと合わせると異国情緒とストイックさが際立つ。',
+      svg: svgBox('<path d="M36 26 L84 26 L88 88 L32 88 Z" fill="#7f1d1d"/><rect x="46" y="16" width="28" height="14" rx="2" fill="#991b1b"/><line x1="60" y1="30" x2="60" y2="88" stroke="#facc15" stroke-width="2"/><line x1="52" y1="44" x2="68" y2="44" stroke="#facc15" stroke-width="2"/>', '#fee2e2') },
+    { cat: '服装：トップス・詳細', field: 'outfit', tier: 'マイナー', img: './assets/outfit_lantern_sleeve.jpg', name: 'ランタンスリーブ', vibe: '幻想・クラシカル・提灯袖', desc: '中間が大きく膨らみ手首でキュッと絞られる提灯型の袖。ベルスリーブと異なり丸みのある構築感が出る。',
+      svg: svgBox('<path d="M46 22 L74 22 L70 86 L50 86 Z" fill="#0f766e"/><ellipse cx="32" cy="54" rx="14" ry="24" fill="#115e59"/><ellipse cx="88" cy="54" rx="14" ry="24" fill="#115e59"/>', '#ccfbf1') },
+    { cat: '服装：ボトムス', field: 'outfit', tier: 'マイナー', img: './assets/outfit_sarouel_pants.jpg', name: 'サルエルパンツ', vibe: '民族・忍/踊り子・モード', desc: '股上が深く落ちて足首へ向かって細くなるゆったりパンツ。動きのあるアクションで布の揺れが映える。',
+      svg: svgBox('<path d="M34 18 L86 18 L94 64 L72 88 L62 88 L60 66 L58 88 L48 88 L26 64 Z" fill="#334155"/>', '#e2e8f0') },
+    { cat: '服装：系統・アウター', field: 'outfit', tier: 'メジャー', img: './assets/outfit_blokette_core.jpg', name: 'ブロケットコア', vibe: 'Y2K・甘辛・スポーツミックス', desc: 'ユニフォーム風のトップスにリボンやプリーツスカート、バレエシューズを合わせる最新甘辛トレンド。',
+      svg: svgBox('<path d="M36 22 L84 22 L88 54 L32 54 Z" fill="#1d4ed8"/><path d="M34 54 L86 54 L94 86 L26 86 Z" fill="#fda4af"/><circle cx="60" cy="38" r="5" fill="#f8fafc"/>', '#eff6ff') },
+    { cat: '髪飾り', field: 'details', tier: 'マイナー', img: './assets/hairacc_fedora_boater.jpg', name: 'フェドラ／カンカン帽', vibe: '探偵・夏リゾート・クラシカル', desc: '中折れクラウンのフェドラや平らな天板のカンカン帽。つばの角度で影や表情演出に強い。',
+      svg: svgBox('<ellipse cx="60" cy="60" rx="44" ry="12" fill="#d97706"/><rect x="34" y="34" width="52" height="26" rx="4" fill="#f59e0b"/><rect x="34" y="50" width="52" height="7" fill="#1e293b"/>', '#fef3c7') },
+    { cat: '靴・フットウェア', field: 'details', tier: 'メジャー', img: './assets/shoes_jockey_boots.jpg', name: 'ジョッキーブーツ', vibe: '乗馬・貴族・秋/旅装', desc: '膝下まで覆う艶革のストレートロングブーツ。ジョッパーズやミニボトムと合わせると一気に端正。',
+      svg: svgBox('<path d="M40 16 L64 16 L66 64 L96 72 Q98 82 88 84 L36 84 Z" fill="#451a03"/><rect x="36" y="78" width="58" height="6" fill="#1c1917"/>', '#fef3c7') },
+
+
+    // === 髪型・服装・小物・靴（2026-12-22 / 2026-12-23トレンド配信参照・追加分） ===
+    { cat: '髪型：シルエット', field: 'hairStyle', tier: 'メジャー', img: './assets/hair_silhouette_shag.jpg', name: 'シャグカット', vibe: 'ラフ・抜け感・アーティスト/自由人', desc: '細かく刻んだフェザーレイヤーと軽やかな前髪で構成するこなれシルエット。飾りすぎない今風キャラに最適。',
+      svg: svgBox('<circle cx="60" cy="50" r="22" fill="#fde68a"/><path d="M28 56 Q26 18 60 18 Q94 18 92 56 L84 82 L70 72 L60 80 L50 72 L36 82 Z" fill="#78716c"/><circle cx="51" cy="52" r="2.5" fill="#0f172a"/><circle cx="69" cy="52" r="2.5" fill="#0f172a"/>', '#f5f5f4') },
+    { cat: '髪型：結び方・サイド', field: 'hairStyle', tier: 'マイナー', img: './assets/hair_style_rattail.jpg', name: 'ラットテール', vibe: '個性派・修道/騎士/サイバー', desc: '短髪ベースの襟足から一束だけ長く編み下ろしたスタイル。背後や横顔のワンポイント記号として非常に強い。',
+      svg: svgBox('<circle cx="60" cy="44" r="20" fill="#fde68a"/><path d="M40 42 Q40 20 60 20 Q80 20 80 42 Z" fill="#334155"/><path d="M60 62 L60 94" stroke="#334155" stroke-width="6" stroke-dasharray="6 3" stroke-linecap="round"/>', '#f1f5f9') },
+    { cat: '服装：系統・アウター', field: 'outfit', tier: 'メジャー', img: './assets/outfit_preppy.jpg', name: 'プレッピー', vibe: '優等生・学園トラッド・お嬢様/紳士', desc: 'エンブレム付きブレザー・アーガイルベスト・プリーツスカートの王道学園スタイル。知的で清潔な印象を即座に演出。',
+      svg: svgBox('<path d="M32 22 L88 22 L92 86 L28 86 Z" fill="#1e3a8a"/><path d="M46 22 L60 54 L74 22 Z" fill="#991b1b"/><circle cx="72" cy="36" r="4" fill="#eab308"/>', '#eff6ff') },
+    { cat: '服装：系統・アウター', field: 'outfit', tier: 'マイナー', img: './assets/outfit_neo_ethnic.jpg', name: 'ネオエスニック', vibe: '旅人・多文化・モダン民族', desc: '幾何学刺繍ベストやアシンメトリーなドレープを現代的なテーラリングで再構築した系統。異国感と都会感を両立。',
+      svg: svgBox('<path d="M34 22 L86 22 L92 86 L28 86 Z" fill="#c2410c"/><path d="M44 22 L60 86 L76 22 Z" fill="#ffedd5"/><line x1="36" y1="54" x2="84" y2="54" stroke="#7c2d12" stroke-width="4"/>', '#fff7ed') },
+    { cat: '髪飾り', field: 'details', tier: 'メジャー', img: './assets/hairacc_boater_hat.jpg', name: 'カンカン帽', vibe: '夏・大正ロマン・クラシカル', desc: '平らな天板と硬めのフラットブリムにグログランリボンを巻いたストローハット。学生服や浴衣ミックスにも映える。',
+      svg: svgBox('<ellipse cx="60" cy="64" rx="44" ry="12" fill="#eab308"/><rect x="36" y="40" width="48" height="22" rx="3" fill="#facc15"/><rect x="36" y="54" width="48" height="7" fill="#1e293b"/>', '#fef9c3') },
+    { cat: '髪飾り', field: 'details', tier: 'メジャー', img: './assets/hairacc_headband.jpg', name: 'カチューシャ／ヘアバンド', vibe: '上品・清楚・レトロガーリー', desc: '厚手のベルベット調や細身のべっ甲柄など、素材と幅で甘さ〜大人の落ち着きまで自在に調整できる髪飾り。',
+      svg: svgBox('<path d="M30 74 Q30 22 60 22 Q90 22 90 74" stroke="#be185d" stroke-width="9" fill="none" stroke-linecap="round"/><path d="M38 74 Q38 30 60 30 Q82 30 82 74" stroke="#92400e" stroke-width="4" fill="none" opacity="0.6"/>', '#fdf2f8') },
+    { cat: '髪飾り', field: 'details', tier: 'メジャー', img: './assets/hairacc_scrunchie.jpg', name: 'シュシュ', vibe: '親しみやすい・日常・柔らか素材', desc: 'サテンやオーガンジーのボリューム感が可愛いまとめ髪小物。手首に着けた日常描写にも使いやすい。',
+      svg: svgBox('<circle cx="60" cy="52" r="26" fill="none" stroke="#a7f3d0" stroke-width="14" stroke-dasharray="10 6"/><circle cx="60" cy="52" r="14" fill="none" stroke="#059669" stroke-width="2"/>', '#ecfdf5') },
+    { cat: 'アクセサリー', field: 'details', tier: 'メジャー', img: './assets/acc_silk_scarf.jpg', name: 'シルクスカーフ', vibe: 'クラシカル・CA/令嬢・旅のアクセント', desc: '艶やかな幾何学柄の正方形スカーフ。首元の結び方だけでなく、ヘアアレンジやバッグの装飾としても活躍。',
+      svg: svgBox('<path d="M34 26 L86 26 L60 88 Z" fill="#9f1239"/><path d="M44 26 L76 26 L60 72 Z" fill="#1e293b"/><circle cx="60" cy="34" r="6" fill="#fef3c7"/>', '#fff1f2') },
+    { cat: '靴下・レッグウェア', field: 'details', tier: 'マイナー', img: './assets/socks_stirrup_tights.jpg', name: 'トレンカ', vibe: 'バレエコア・美脚・スポーティー', desc: 'かかとをくり抜いて足裏にストラップをかけるレギンス型レッグウェア。ミュールやパンプス合わせで抜け感が出る。',
+      svg: svgBox('<path d="M40 16 L56 16 L54 78 L46 78 L46 88 L38 88 L38 78 Z M64 16 L80 16 L82 78 L74 78 L74 88 L66 88 L66 78 Z" fill="#18181b"/>', '#f4f4f5') },
+    { cat: '靴・フットウェア', field: 'details', tier: 'メジャー', img: './assets/shoes_gurkha_sandals.jpg', name: 'グルカサンダル', vibe: '夏トラッド・旅・柄ソックス相性◎', desc: '革の編み込みストラップとバックル、厚みのあるソールが特徴。素足でもカラーソックスでも様になる万能靴。',
+      svg: svgBox('<path d="M24 58 Q28 46 56 48 L96 64 Q100 76 88 78 L28 78 Z" fill="#78350f"/><line x1="44" y1="48" x2="48" y2="74" stroke="#f59e0b" stroke-width="3"/><line x1="60" y1="50" x2="64" y2="74" stroke="#f59e0b" stroke-width="3"/>', '#fef3c7') },
+    { cat: '靴・フットウェア', field: 'details', tier: 'メジャー', img: './assets/shoes_mules.jpg', name: 'ミュール', vibe: '大人・きれいめ・都会的', desc: 'かかとのないオープンバック構造のパンプス・ヒール。軽快さと洗練された色気を両立。',
+      svg: svgBox('<path d="M24 62 Q40 58 62 46 L96 66 Q98 76 88 78 L26 78 Z" fill="#f8fafc" stroke="#94a3b8" stroke-width="2"/><rect x="28" y="72" width="10" height="12" fill="#cbd5e1"/>', '#f1f5f9') },
+
+    // === 第7回トレンド配信（2026-12-23）新規先行追加 ===
+    { cat: '髪型：結び方・サイド', field: 'hairStyle', tier: 'メジャー', img: './assets/hair_style_french_twist.jpg', name: '夜会巻き', vibe: '気品・和装/礼服・女将/秘書', desc: '後頭部で髪をねじり上げ、縦長の美しい曲線にまとめた定番アップヘア。かんざしやコームが映える凛とした造形。',
+      svg: svgBox('<circle cx="60" cy="52" r="22" fill="#fde68a"/><ellipse cx="60" cy="40" rx="18" ry="20" fill="#1e293b"/><path d="M46 28 Q60 22 74 42" stroke="#64748b" stroke-width="2.5" fill="none"/><circle cx="51" cy="54" r="2.4" fill="#0f172a"/><circle cx="69" cy="54" r="2.4" fill="#0f172a"/>', '#f1f5f9') },
+    { cat: '髪型：質感・パーマ', field: 'hairStyle', tier: 'マイナー', img: './assets/hair_texture_ringlets.jpg', name: '縦ロール（ドリルヘア）', vibe: 'お嬢様・ゴシック・古典華やか', desc: '太い螺旋状に巻いた立体カールを左右に垂らす象徴的シルエット。高飛車系から人形・ロリータ系まで活躍。',
+      svg: svgBox('<circle cx="60" cy="46" r="20" fill="#fde68a"/><path d="M36 32 Q24 44 36 56 Q24 68 36 80 Q28 90 38 94" stroke="#b45309" stroke-width="9" fill="none" stroke-linecap="round"/><path d="M84 32 Q96 44 84 56 Q96 68 84 80 Q92 90 82 94" stroke="#b45309" stroke-width="9" fill="none" stroke-linecap="round"/><path d="M40 42 Q60 18 80 42 Z" fill="#b45309"/>', '#fef3c7') },
+    { cat: '服装：トップス・詳細', field: 'outfit', tier: 'マイナー', img: './assets/outfit_fishtail_hem.jpg', name: 'フィッシュテール裾', vibe: '優雅・舞台衣装・ゴシック/幻想', desc: '前が短く後ろが燕尾のように長く垂れ下がる非対称な裾シルエット。歩く・翻る動作で強いドラマ性を生む。',
+      svg: svgBox('<path d="M40 20 L80 20 L86 58 L98 90 L60 72 L22 90 L34 58 Z" fill="#312e81"/>', '#e0e7ff') },
+    { cat: '髪飾り', field: 'details', tier: 'マイナー', img: './assets/hairacc_tsumami_zaiku.jpg', name: 'つまみ細工', vibe: '和装・花飾り・祭礼/大正ロマン', desc: '小さな絹布を折りたたみ花びら状に組んだ日本の伝統髪飾り。下がり飾り（藤下がり）を付けると揺れ感が出る。',
+      svg: svgBox('<circle cx="60" cy="44" r="10" fill="#dc2626"/><circle cx="48" cy="36" r="7" fill="#fca5a5"/><circle cx="72" cy="36" r="7" fill="#fca5a5"/><circle cx="48" cy="52" r="7" fill="#f8fafc"/><circle cx="72" cy="52" r="7" fill="#f8fafc"/><line x1="60" y1="54" x2="60" y2="88" stroke="#eab308" stroke-width="3"/>', '#fff1f2') },
+    { cat: '靴・フットウェア', field: 'details', tier: 'メジャー', img: './assets/shoes_bit_loafers.jpg', name: 'ビットローファー', vibe: '洗練・トラッド・大人スマート', desc: '甲に馬具由来の金属パーツ（ホースビット）をあしらった革靴。学生・探偵・きれいめ私服まで幅広く対応。',
+      svg: svgBox('<path d="M24 58 Q24 44 42 44 L58 48 L96 62 Q102 74 90 78 L28 78 Q22 72 24 58 Z" fill="#18181b"/><rect x="52" y="49" width="16" height="5" rx="2" fill="#facc15"/><rect x="26" y="74" width="66" height="6" rx="2" fill="#27272a"/>', '#f4f4f5') },
+
+
+    // === 髪型・服装・系統・小物・靴（2026-12-23イラスト生成分・追加） ===
+    { cat: '髪型：シルエット', field: 'hairStyle', tier: 'マイナー', img: './assets/hair_silhouette_undercut_bob.jpg', name: 'アンダーカットボブ', vibe: '二面性・クール・スパイ/仕事人', desc: '表面は端正なボブに見えつつ襟足の内側を刈り上げたスタイル。首元を見せた瞬間に強いギャップが生まれる。',
+      svg: svgBox('<circle cx="60" cy="48" r="22" fill="#fde68a"/><path d="M34 46 Q34 18 60 18 Q86 18 86 46 L82 62 L38 62 Z" fill="#1e293b"/><rect x="44" y="62" width="32" height="10" fill="#64748b"/>', '#f1f5f9') },
+    { cat: '髪型：結び方・サイド', field: 'hairStyle', tier: 'マイナー', img: './assets/hair_style_beaded_braids.jpg', name: 'ビーズブレイズ', vibe: '旅人・音楽家・多文化', desc: '細く編み込んだ毛先に木製・琥珀・真鍮ビーズを通したスタイル。動きと音の気配をキャラ造形に取り込める。',
+      svg: svgBox('<circle cx="60" cy="44" r="20" fill="#fde68a"/><path d="M36 32 L28 84 M48 30 L44 84 M72 30 L76 84 M84 32 L92 84" stroke="#451a03" stroke-width="4"/><circle cx="28" cy="84" r="4" fill="#d97706"/><circle cx="92" cy="84" r="4" fill="#d97706"/>', '#fef3c7') },
+    { cat: '服装：トップス・詳細', field: 'outfit', tier: 'マイナー', img: './assets/outfit_leg_of_mutton.jpg', name: 'レッグオブマトン袖', vibe: 'ヴィクトリア朝・貴族・古典令嬢', desc: '肩から肘にかけて大きく膨らみ、前腕でキュッと絞られる構築袖。華やかさと歴史的説得力を兼ね備える。',
+      svg: svgBox('<path d="M44 22 L76 22 L74 86 L46 86 Z" fill="#e2e8f0"/><ellipse cx="32" cy="42" rx="14" ry="20" fill="#cbd5e1"/><ellipse cx="88" cy="42" rx="14" ry="20" fill="#cbd5e1"/><rect x="26" y="58" width="12" height="28" fill="#cbd5e1"/><rect x="82" y="58" width="12" height="28" fill="#cbd5e1"/>', '#f8fafc') },
+    { cat: '服装：系統・アウター', field: 'outfit', tier: 'メジャー', img: './assets/outfit_duffle_coat.jpg', name: 'ダッフルコート（トグル留め）', vibe: '冬・学生・素朴/優等生', desc: '木や角のトグルボタンとロープ留め、フードを備えた定番防寒コート。温かい日常・探偵助手・青春系に好相性。',
+      svg: svgBox('<path d="M34 22 L86 22 L92 90 L28 90 Z" fill="#b45309"/><line x1="48" y1="38" x2="72" y2="38" stroke="#fef3c7" stroke-width="4"/><line x1="48" y1="54" x2="72" y2="54" stroke="#fef3c7" stroke-width="4"/>', '#fef3c7') },
+    { cat: '服装：トップス・詳細', field: 'outfit', tier: 'マイナー', img: './assets/outfit_kimono_sleeve.jpg', name: 'キモノスリーブ（着物袖）', vibe: '和モダン・脱力・怪異/芸術家', desc: '和装由来の四角く垂れる袖構造を羽織やカーディガンへ応用したデザイン。現代服に静かな和の情緒を加える。',
+      svg: svgBox('<path d="M44 22 L76 22 L76 86 L44 86 Z" fill="#581c87"/><path d="M44 22 L14 34 L20 74 L44 62 Z M76 22 L106 34 L100 74 L76 62 Z" fill="#6b21a8"/>', '#f3e8ff') },
+    { cat: '服装：系統・アウター', field: 'outfit', tier: 'マイナー', img: './assets/outfit_wayou_modern.jpg', name: '和洋折衷モダン', vibe: '大正ロマン・怪異・都市伝説', desc: '柄羽織×ピンタックシャツ×袴風ワイドパンツ＆革ベルトの融合コーデ。和と洋の境目で物語性を際立たせる。',
+      svg: svgBox('<path d="M30 22 L90 22 L94 88 L26 88 Z" fill="#1e293b"/><rect x="46" y="22" width="28" height="32" fill="#f8fafc"/><rect x="36" y="54" width="48" height="6" fill="#78350f"/>', '#f1f5f9') },
+    { cat: '服装：系統・アウター', field: 'outfit', tier: 'メジャー', img: './assets/outfit_light_academia.jpg', name: 'ライトアカデミア', vibe: '知的・穏やか・昼の学園/研究', desc: 'アイボリーやオートミール等の明るい中間色で組むトラッド系。ダーク・アカデミアとの対比演出にも有効。',
+      svg: svgBox('<path d="M32 22 L88 22 L92 86 L28 86 Z" fill="#fef3c7"/><path d="M46 22 L60 50 L74 22 Z" fill="#fde68a"/><rect x="36" y="56" width="48" height="30" fill="#d6d3d1"/>', '#fffbeb') },
+    { cat: '服装：系統・アウター', field: 'outfit', tier: 'メジャー', img: './assets/outfit_clean_girl.jpg', name: 'クリーンガール', vibe: '洗練・ミニマル・都会派', desc: 'リラックス感のある白シャツ、グレーインナー、アイボリーパンツに細身ゴールド小物を合わせた抜け感スタイル。',
+      svg: svgBox('<path d="M34 22 L86 22 L90 88 L30 88 Z" fill="#f8fafc" stroke="#cbd5e1" stroke-width="2"/><rect x="46" y="24" width="28" height="30" fill="#94a3b8"/>', '#f8fafc') },
+    { cat: '服装：系統・アウター', field: 'outfit', tier: 'メジャー', img: './assets/outfit_french_girly.jpg', name: 'フレンチガーリー', vibe: '甘辛・シック・お嬢様/カフェ', desc: 'モノトーンのツイード短丈ジャケット、黒ベルベットリボン、プリーツミニを合わせた王道フェミニン系統。',
+      svg: svgBox('<path d="M34 22 L86 22 L90 86 L30 86 Z" fill="#18181b"/><path d="M48 22 L60 44 L72 22 Z" fill="#f8fafc"/><circle cx="60" cy="34" r="4" fill="#09090b"/>', '#f4f4f5') },
+    { cat: '服装：系統・アウター', field: 'outfit', tier: 'マイナー', img: './assets/outfit_gothic_lolita.jpg', name: 'ゴシックロリータ', vibe: '重厚・人形的・洋館/退廃美', desc: '黒の編み上げボディスと生成りレース、ベル型スカート、ヘッドドレスを組み合わせた様式美あふれるスタイル。',
+      svg: svgBox('<path d="M44 22 L76 22 L70 50 L96 86 L24 86 L50 50 Z" fill="#09090b"/><path d="M24 86 Q60 72 96 86" stroke="#f8fafc" stroke-width="4" fill="none"/>', '#e4e4e7') },
+    { cat: '服装：系統・アウター', field: 'outfit', tier: 'メジャー', img: './assets/outfit_punk_rock.jpg', name: 'パンクロック', vibe: '反骨・音楽・アウトロー', desc: '革ライダース・チェック柄・ベルトストラップ等で鋭いエネルギーを表現。バンド系やストリート戦闘職の定番。',
+      svg: svgBox('<path d="M32 22 L88 22 L92 86 L28 86 Z" fill="#09090b"/><path d="M38 22 L60 56 L82 22" stroke="#991b1b" stroke-width="6" fill="none"/>', '#e4e4e7') },
+    { cat: '服装：トップス・詳細', field: 'outfit', tier: 'マイナー', img: './assets/outfit_haneri_collar.jpg', name: '半衿（はんえり）', vibe: '和装・季節感・遊び心', desc: '長襦袢の襟に掛けて着物から覗かせる装飾パーツ。刺繍や柄の違いだけでキャラの格や性格を繊細に語れる。',
+      svg: svgBox('<path d="M38 20 L60 80 L82 20" stroke="#1e3a8a" stroke-width="14" fill="none" stroke-linecap="round"/><path d="M42 24 L60 70 L78 24" stroke="#f8fafc" stroke-width="6" fill="none"/>', '#eff6ff') },
+    { cat: '髪飾り', field: 'details', tier: 'マイナー', img: './assets/hairacc_pillbox_veil.jpg', name: 'ベール付きトーク帽', vibe: '貴婦人・夜会・ミステリー', desc: '丸いフェルト帽体にチュールネットのベールを重ねたクラシック帽。顔に落ちる網目の影が謎めいた魅力を生む。',
+      svg: svgBox('<ellipse cx="60" cy="48" rx="34" ry="18" fill="#881337"/><path d="M28 50 Q60 92 92 50" stroke="#18181b" stroke-width="2" fill="none" stroke-dasharray="4 4"/>', '#fff1f2') },
+    { cat: 'アクセサリー', field: 'details', tier: 'メジャー', img: './assets/acc_satchel_bag.jpg', name: 'サッチェルバッグ', vibe: '英国学園・探偵・記者', desc: 'ダブルバックルと角ばったフォルムのクラシック革鞄。物語の携行品や職業記号として非常に使いやすい。',
+      svg: svgBox('<rect x="26" y="34" width="68" height="44" rx="6" fill="#78350f"/><rect x="38" y="42" width="6" height="20" fill="#451a03"/><rect x="76" y="42" width="6" height="20" fill="#451a03"/>', '#fef3c7') },
+    { cat: '靴下・レッグウェア', field: 'details', tier: 'マイナー', img: './assets/socks_ribbon_garter.jpg', name: 'リボン付きソックス', vibe: 'ガーリー・クラシック・可憐', desc: 'リブ編みの履き口にサテンリボンを添えた単体ソックス。ローファーやメリージェーンとの相性が抜群。',
+      svg: svgBox('<path d="M38 18 L56 18 L56 70 Q56 84 44 84 L38 84 Z M64 18 L82 18 L82 70 Q82 84 70 84 L64 84 Z" fill="#fef3c7"/><circle cx="47" cy="24" r="4" fill="#09090b"/><circle cx="73" cy="24" r="4" fill="#09090b"/>', '#fffbeb') },
+    { cat: '靴・フットウェア', field: 'details', tier: 'マイナー', img: './assets/shoes_tabi_sneakers.jpg', name: '足袋スニーカー', vibe: '和モダン・異能・ストリート', desc: '親指が分かれた二股トウに現代ソールを組み合わせた個性派靴。動きやすさと和のアイデンティティを両立。',
+      svg: svgBox('<path d="M24 58 L46 42 L96 62 Q100 76 88 78 L28 78 Z" fill="#f8fafc" stroke="#18181b" stroke-width="2"/><line x1="88" y1="62" x2="94" y2="76" stroke="#18181b" stroke-width="3"/>', '#f1f5f9') },
+    { cat: '靴・フットウェア', field: 'details', tier: 'メジャー', img: './assets/shoes_mary_jane.jpg', name: 'メリージェーンパンプス', vibe: 'レトロ・ロリータ・清楚', desc: '丸みのあるつま先と安定感のあるブロックヒール、甲ストラップのエナメル靴。幅広いガーリー・古典系に対応。',
+      svg: svgBox('<path d="M24 58 Q28 46 48 48 L96 64 Q100 76 88 78 L28 78 Z" fill="#09090b"/><rect x="52" y="48" width="6" height="24" fill="#52525b"/>', '#e4e4e7') },
+
+    // === 第8回トレンド配信・ホリデー特集（2026-12-24）新規先行追加 ===
+    { cat: '髪型：質感・パーマ', field: 'hairStyle', tier: 'マイナー', img: './assets/hair_texture_hollywood_wave.jpg', name: 'ハリウッドウェーブ', vibe: '華麗・1930s女優・パーティー', desc: '大きなS字の波を艶やかに揃え、片側へ流したクラシカルなグラマラスウェーブ。礼装や夜会キャラに最適。',
+      svg: svgBox('<circle cx="60" cy="48" r="22" fill="#fde68a"/><path d="M32 34 Q48 16 74 24 Q96 42 84 68 Q92 80 78 90 Q68 82 72 68 Q78 52 68 38 Z" fill="#92400e"/>', '#fef3c7') },
+    { cat: '髪型：シルエット', field: 'hairStyle', tier: 'マイナー', img: './assets/hair_silhouette_bouffant.jpg', name: 'ブーファンヘア', vibe: '1960s・貴族的・ボリューム', desc: '頭頂部に大きく丸い膨らみを作ったクラシックなボリュームシルエット。レトロ SF や社交界キャラの象徴に。',
+      svg: svgBox('<circle cx="60" cy="54" r="20" fill="#fde68a"/><ellipse cx="60" cy="30" rx="28" ry="18" fill="#1e293b"/>', '#f1f5f9') },
+    { cat: '服装：トップス・詳細', field: 'outfit', tier: 'マイナー', img: './assets/outfit_wing_collar.jpg', name: 'ウィングカラー', vibe: '正装・執事・燕尾服/礼装', desc: '首を囲う立ち襟の先端だけが小さく外へ折り返ったフォーマル襟。ボウタイやアスコットタイが最も映える襟型。',
+      svg: svgBox('<path d="M36 28 L84 28 L88 88 L32 88 Z" fill="#1e293b"/><path d="M46 28 L60 44 L74 28 Z" fill="#f8fafc"/><path d="M42 22 L52 30 L60 24 L68 30 L78 22" stroke="#ffffff" stroke-width="4" fill="none"/>', '#e2e8f0') },
+    { cat: '服装：ボトムス', field: 'outfit', tier: 'マイナー', img: './assets/outfit_mermaid_hem.jpg', name: 'マーメイド裾', vibe: '優雅・大人・人魚/イブニング', desc: '膝まで体に沿い、裾だけが波のように大きく広がるエレガントなシルエット。所作の美しさを強調する。',
+      svg: svgBox('<path d="M46 20 L74 20 L72 62 L94 88 L26 88 L48 62 Z" fill="#0f766e"/>', '#ccfbf1') },
+    { cat: '服装：系統・アウター', field: 'outfit', tier: 'マイナー', img: './assets/outfit_steampunk.jpg', name: 'スチームパンク', vibe: '歯車・真鍮・ヴィクトリアSF', desc: '革コルセット、ゴーグル、真鍮金具、懐中時計等を組み合わせた蒸気機関時代のレトロフューチャー系統。',
+      svg: svgBox('<path d="M34 22 L86 22 L90 88 L30 88 Z" fill="#78350f"/><circle cx="60" cy="52" r="14" fill="none" stroke="#f59e0b" stroke-width="4"/>', '#fef3c7') },
+    { cat: '髪飾り', field: 'details', tier: 'マイナー', img: './assets/hairacc_top_hat.jpg', name: 'シルクハット（トップハット）', vibe: '怪盗・紳士・魔術師', desc: '高く円筒状に立ち上がった艶のある礼装帽。怪盗・奇術師・英国貴族キャラのシルエットを一撃で決める。',
+      svg: svgBox('<ellipse cx="60" cy="70" rx="40" ry="10" fill="#09090b"/><rect x="38" y="20" width="44" height="50" rx="3" fill="#18181b"/><rect x="38" y="58" width="44" height="7" fill="#991b1b"/>', '#e4e4e7') },
+
+    // === 色・雰囲気 ===
+    { cat: '色・雰囲気', field: 'hairColor', tier: 'メジャー', img: './assets/color_silver_red.jpg', name: '銀髪 × 紅瞳', vibe: '非日常・強者・神秘', desc: '寒色の髪と暖色の瞳の強い対比で主人公級・ラスボス級のオーラが出る。',
+      svg: svgBox('<circle cx="60" cy="52" r="26" fill="#cbd5e1"/><circle cx="48" cy="52" r="7" fill="#dc2626"/><circle cx="72" cy="52" r="7" fill="#dc2626"/><circle cx="46" cy="50" r="2" fill="#ffffff"/><circle cx="70" cy="50" r="2" fill="#ffffff"/>', '#0f172a') },
+    { cat: '色・雰囲気', field: 'hairColor', tier: 'メジャー', img: './assets/color_black_amber.jpg', name: '黒髪 × 琥珀瞳', vibe: '王道・誠実・ミステリアス', desc: '引き締まった黒髪に光を含む琥珀色の瞳。どんなジャンルにも馴染む万能配色。',
+      svg: svgBox('<circle cx="60" cy="52" r="26" fill="#0f172a"/><circle cx="48" cy="52" r="7" fill="#d97706"/><circle cx="72" cy="52" r="7" fill="#d97706"/><circle cx="46" cy="50" r="2" fill="#fef3c7"/><circle cx="70" cy="50" r="2" fill="#fef3c7"/>', '#f8fafc') },
+    // --- 2026-12-24 トレンド＆定番補完（18項目・生成イラスト連携済み） ---
+    { cat: '服装：系統・アウター', field: 'outfit', tier: 'マイナー', img: './assets/outfit_mob_wife.jpg', name: 'モブワイフ', vibe: '豪奢・ファー・強気大人', desc: 'ボリューム感のあるエコファーコートやアニマル柄、大ぶりゴールドアクセで存在感を放つラグジュアリー系スタイル。' },
+    { cat: '服装：系統・アウター', field: 'outfit', tier: 'マイナー', img: './assets/outfit_whimsigoth.jpg', name: 'ホイムジゴス', vibe: '幻想・星月・ダークロマン', desc: 'ベルベットやレースに星・月・タロットモチーフを重ねた、幻想的で神秘的な90年代ゴシック調スタイル。' },
+    { cat: '服装：系統・アウター', field: 'outfit', tier: 'マイナー', img: './assets/outfit_inverness_coat.jpg', name: 'インバネスコート（探偵マント）', vibe: '英国・探偵・クラシック', desc: '袖なしコートに肩を覆うケープを組み合わせた伝統的外套。探偵・怪盗・異世界旅人のシルエットに最適。' },
+    { cat: '服装：系統・アウター', field: 'outfit', tier: '定番', img: './assets/outfit_shearling_jacket.jpg', name: 'ボア・ムートンジャケット', vibe: '防寒・無骨・ストリート', desc: '襟や内側に厚手のボアをあしらった冬用ジャケット。飛行士風や冬のアクティブキャラと好相性。' },
+    { cat: '服装：系統・アウター', field: 'outfit', tier: 'マイナー', img: './assets/outfit_tailcoat.jpg', name: '燕尾服（テールコート）', vibe: '執事・音楽家・最高正装', desc: '前裾が短く後ろ裾が燕の尾のように長く分かれた礼服。指揮者・執事・貴族キャラの格調を一気に高める。' },
+    { cat: '服装：トップス・詳細', field: 'outfit', tier: '定番', img: './assets/outfit_sailor_collar.jpg', name: 'セーラーカラー（水兵襟）', vibe: '学園・マリン・清楚', desc: '背中側が四角く大きく開いた水兵風の襟。制服・マリンコーデ・ガーリーなブラウスの象徴的ディテール。' },
+    { cat: '服装：トップス・詳細', field: 'outfit', tier: '定番', img: './assets/outfit_off_shoulder.jpg', name: 'オフショルダー', vibe: '抜け感・華奢・リゾート', desc: '肩のラインを大胆に露出したネックデザイン。鎖骨や首元の華奢さ・色気をさりげなく際立たせる。' },
+    { cat: '服装：トップス・詳細', field: 'outfit', tier: '定番', img: './assets/outfit_puff_sleeve.jpg', name: 'パフスリーブ', vibe: 'クラシカル・可憐・お姫様', desc: '肩や袖山を丸くふんわりと膨らませた袖。ドール系・ファンタジーの令嬢やガーリー衣装の定番。' },
+    { cat: '服装：ボトムス', field: 'outfit', tier: '定番', img: './assets/outfit_pleated_wide_pants.jpg', name: 'プリーツワイドパンツ', vibe: '知性・モード・動きやすい', desc: '腰元にタック（ひだ）を入れてゆとりを持たせたワイドパンツ。中性・大人系・オフィスコーデの主役。' },
+    { cat: '髪型：結び方・編み込み', field: 'hairStyle', tier: '定番', img: './assets/hair_style_halfup_ribbon.jpg', name: 'ハーフアップ・リボン留め', vibe: '令嬢・可憐・上品', desc: '上半分だけ後ろでまとめ、大きめのリボンで留めた華やかな半アップ。お嬢様やファンタジーヒロインの王道。' },
+    { cat: '髪飾り', field: 'details', tier: 'マイナー', img: './assets/hairacc_tiara.jpg', name: 'ティアラ／クラウン', vibe: '王族・高貴・ブライダル', desc: '頭上に輝かせる繊細な宝冠。姫・女王・聖女・アイドルの特別感と気高さを一目で示す髪飾り。' },
+    { cat: 'アクセサリー・小物', field: 'details', tier: 'マイナー', img: './assets/acc_opera_gloves.jpg', name: 'オペラ手袋', vibe: '夜会・高貴・淑女', desc: '肘上まで届く光沢のあるロンググローブ。ドレスやゴシック装束に合わせると優雅さと気品が際立つ。' },
+    { cat: 'アクセサリー・小物', field: 'details', tier: 'マイナー', img: './assets/acc_pocket_watch.jpg', name: '懐中時計（チェーン付き）', vibe: '執事・時操り・レトロ', desc: 'ベストのポケットからチェーンで吊るすクラシックな時計。時間の能力者や紳士・スチームパンクの定番小物。' },
+    { cat: 'アクセサリー・小物', field: 'details', tier: 'マイナー', img: './assets/acc_monocle.jpg', name: 'モノクル（片眼鏡）', vibe: '知略・怪盗・貴族', desc: '片目だけに装着するチェーン付きレンズ。参謀・医師・怪盗・異世界貴族のミステリアスな記号。' },
+    { cat: '靴・フットウェア', field: 'details', tier: '定番', img: './assets/shoes_laceup_long_boots.jpg', name: 'レースアップロングブーツ', vibe: '騎士・ゴシック・美脚', desc: '膝下まで編み上げ紐が走るロングブーツ。ファンタジーの冒険者やゴシック＆パンク系の足元を引き締める。' },
+    { cat: '靴・フットウェア', field: 'details', tier: '定番', img: './assets/shoes_engineer_boots.jpg', name: 'エンジニアブーツ', vibe: '無骨・バイカー・タフ', desc: 'バックルと厚い革底を備えたワークブーツ。ロック系・ワイルド系・メカニックキャラの頼もしさを演出。' },
+    { cat: '靴下・レッグウェア', field: 'details', tier: '定番', img: './assets/socks_fishnet_tights.jpg', name: '網タイツ', vibe: 'ロック・小悪魔・ステージ', desc: '菱形のメッシュ編みで肌を透かすレッグウェア。パンク・ゴシック・アイドル衣装のアクセントに活躍。' },
+    { cat: '下着・インナー', field: 'details', tier: '定番', img: './assets/inner_slip_dress.jpg', name: 'スリップドレス（インナー）', vibe: '繊細・ルームウェア・重ね着', desc: '細ストラップとなめらかなサテン地で構成されたキャミ型インナー。ドレスの透け防止や寝起き・部屋着表現にも。' },
+    // --- 2026-12-25 第9回トレンド＆構築シルエット補完（8項目・解説付き） ---
+    { cat: '服装：系統・アウター', field: 'outfit', tier: 'マイナー', img: './assets/outfit_broken_street.jpg', name: 'ブロークン・ストリート（構築系）', vibe: '都市・退廃・モード', desc: '切りっぱなしやアシンメトリーな重ね着にテック素材を合わせた近未来ストリート。孤独な賞金稼ぎや都市異能キャラ向き。' },
+    { cat: '服装：系統・アウター', field: 'outfit', tier: '定番', img: './assets/outfit_bomber_jacket.jpg', name: 'ボンバージャケット（MA-1）', vibe: '航空・無骨・ミリタリー', desc: '短丈とリブ袖が特徴のフライトジャケット。機動性が高く、現代アクションや不良・パイロット系に定番の一着。' },
+    { cat: '服装：トップス・詳細', field: 'outfit', tier: 'マイナー', img: './assets/outfit_cowl_neck.jpg', name: 'ドレープネック・カウル襟', vibe: '神秘・大人・優雅', desc: '首元に豊かな布のひだ（ドレープ）を寄せた襟元。魔導士・音楽家・ミステリアスな悪役の気品を引き出す。' },
+    { cat: '服装：ボトムス', field: 'outfit', tier: 'マイナー', img: './assets/outfit_cargo_parachute.jpg', name: 'カーゴパラシュートパンツ', vibe: 'Y2K・機能美・ダンス', desc: '裾ドローコードと大型ポケットで立体的な膨らみを作る極太パンツ。軽快さと存在感を両立する現代ストリート定番。' },
+    { cat: '髪型：前髪・顔周り', field: 'hairStyle', tier: 'マイナー', img: './assets/hair_front_bullet_bang.jpg', name: 'バレットバング（超短パッツン）', vibe: '個性的・モード・アート', desc: '眉より大きく上で直線的に切り揃えた極短前髪。強い意思や芸術肌・不思議系キャラの印象を鮮烈に残す。' },
+    { cat: '髪型：質感・パーマ', field: 'hairStyle', tier: '定番', img: './assets/hair_texture_nuance_wave.jpg', name: 'ニュアンスウェーブ（緩パーマ）', vibe: '自然体・アンニュイ・柔らかい', desc: '作り込みすぎない大きな波で抜け感を出した質感。優しさ・色気・落ち着いた大人の余裕を表現するのに最適。' },
+    { cat: 'アクセサリー・小物', field: 'details', tier: 'マイナー', img: './assets/acc_harness_belt.jpg', name: 'ハーネスベルト（ボディベルト）', vibe: '退廃・騎士・パンク', desc: '胸や肩・ウエストを革ベルトで交差させる装飾装備。軍服・ゴシック・異能力者のシルエットを引き締める。' },
+    { cat: '髪飾り', field: 'details', tier: 'マイナー', img: './assets/hairacc_mourning_veil.jpg', name: 'ベール（ミニチュール・喪服）', vibe: '荘厳・ミステリー・花嫁/修道', desc: '目元や髪を薄く透かすレースの覆い。聖女・未亡人・暗殺者の秘密主義や儚い美しさを一目で伝える。' },
+    // --- 2026-12-25 第9回＋クラシック細部補完（8項目・解説付き） ---
+    { cat: '髪型：前髪・顔周り', field: 'hairStyle', tier: 'マイナー', img: './assets/hair_front_curtain_bang.jpg', name: 'カーテンバング（センター分け流し）', vibe: '大人・知的・柔らか', desc: '中央で分けた前髪を左右へカーテンのように流すスタイル。男女問わず色気と洗練された抜け感を演出。' },
+    { cat: '髪型：結び方・編み込み', field: 'hairStyle', tier: 'マイナー', img: './assets/hair_style_fishtail_braid.jpg', name: 'フィッシュボーン編み', vibe: '繊細・北欧・森の妖精', desc: '魚の骨のように細かく交差させた編み込み。エルフ・旅人・清楚系ヒロインの丁寧な手仕事感を際立たせる。' },
+    { cat: '服装：トップス・詳細', field: 'outfit', tier: 'マイナー', img: './assets/outfit_ascot_tie.jpg', name: 'アスコットタイ', vibe: '貴族・執事・文豪', desc: '首元にふんわりと巻いて留める幅広の礼装タイ。クラシカルな探偵・教授・執事キャラの品格を高める。' },
+    { cat: '服装：ボトムス', field: 'outfit', tier: 'マイナー', img: './assets/outfit_pleated_kilt.jpg', name: 'プリーツキルトスカート', vibe: '伝統・騎士・ロック', desc: 'チェック柄の厚手生地に深いひだを寄せた巻きスカート風ボトム。パンクや英国学園・北方民族衣装に好相性。' },
+    { cat: '服装：系統・アウター', field: 'outfit', tier: 'マイナー', name: 'ダスターコート（ロング丈）', vibe: '荒野・銃士・ハードボイルド', desc: '砂埃を防ぐために裾がくるぶし付近まで長いコート。西部劇・退廃SF・孤高のハンターの風になびくシルエット。' },
+    { cat: 'アクセサリー・小物', field: 'details', tier: '定番', name: 'チェーンウォレット（腰チェーン）', vibe: 'Y2K・ロック・ストリート', desc: 'ベルトループからポケットへ垂らす金属チェーン。反骨精神・不良・現代アクション系キャラの定番アクセント。' },
+    { cat: '靴・フットウェア', field: 'details', tier: 'マイナー', name: 'ギリーシューズ（紐編み革靴）', vibe: '伝統・舞踊・クラシック', desc: '足の甲をクロスする紐と装飾孔が特徴の伝統的革靴。妖精・吟遊詩人・民族衣装の軽やかな足元を彩る。' },
+    { cat: '下着・インナー', field: 'details', tier: 'マイナー', name: 'コルセットビスチェ（重ね着用）', vibe: 'ゴシック・蒸気機関・凛々しい', desc: 'ウエストを引き締めて背筋を美しく見せる編み上げ型ビスチェ。シャツの上から重ねてシルエットにメリハリを作る。' },
+
+    { cat: '靴・フットウェア', field: 'details', tier: '定番', img: './assets/shoes_mary_jane_platform.jpg', name: '厚底メリージェーン（ダブルストラップ）', vibe: '地雷・サブカル・ゴスロリ', desc: 'ダブルバックルと厚底ソール、エナメルの艶が際立つ一足。甘さと強さを同時に演出できる人気フットウェア。' },
+    { cat: '靴・フットウェア', field: 'details', tier: '定番', img: './assets/shoes_chelsea_boots.jpg', name: 'サイドゴアブーツ（チェルシーブーツ）', vibe: 'トラッド・探偵・旅人', desc: '伸縮性のあるサイドパネルとプルタブを備えた定番革ブーツ。男女問わず現代・異世界どちらにも馴染む。' },
+    { cat: '靴下・レッグウェア', field: 'details', tier: 'トレンド', img: './assets/socks_loose_legwarmers.jpg', name: 'リブ・ルーズレッグウォーマー', vibe: 'Y2K・バレエコア・学園サブカル', desc: 'ざっくりしたリブ編みで足首に弛みを作るオフホワイトのレッグウォーマー。足元に柔らかなボリュームを生む。' },
+    { cat: '髪型：前髪', field: 'hairStyle', tier: 'トレンド', img: './assets/hair_front_baby_bangs.jpg', name: 'オン眉・ベビーバング', vibe: '個性派・モード・無邪気', desc: '眉より上で短く切り揃えたストレート前髪。表情が明るく見え、美術系やミステリアスな少女の印象付けに最適。' },
+    { cat: 'アクセサリー・小物', field: 'details', tier: '定番', img: './assets/acc_locket_pendant.jpg', name: 'アンティーク・ロケットペンダント', vibe: '物語・秘密・クラシック', desc: '植物彫りが施された楕円ゴールドの開閉式ロケット。思い出や形見、伏線アイテムとして活躍する小物。' },
+    { cat: '服装：系統・アウター', field: 'outfit', tier: '定番', img: './assets/outfit_trench_coat.jpg', name: 'クラシカル・トレンチコート', vibe: '探偵・刑事・大人クール', desc: 'ダブルブレストとガンフラップ、ウエストベルトを備えた正統派ベージュコート。都会の大人キャラの定番記号。' },
+  ];
+
+  
+  (function(){
+    const el = document.getElementById('catalog-stats');
+    if (el) el.textContent = `全${PARTS.length}項目 / 画像${PARTS.filter(p => p.img).length}点`;
+    const btn = document.getElementById('img-only-btn');
+    if (btn) btn.onclick = () => {
+      onlyWithImg = !onlyWithImg;
+      btn.className = onlyWithImg
+        ? 'px-2.5 py-1.5 rounded-lg bg-rose-500 text-white'
+        : 'px-2.5 py-1.5 rounded-lg bg-slate-100 sub-panel opacity-80';
+      renderParts();
+    };
+  })();
+
+  const QUIZ = [
+    { q: '1. 第一印象はどんなタイプ？', opts: [['cool','静かでミステリアス'],['bright','明るく親しみやすい'],['noble','高貴・優雅で近づきがたい'],['wild','鋭くワイルド・反骨的']] },
+    { q: '2. 主な舞台・ジャンルは？', opts: [['cool','ミステリー・探偵・都会'],['bright','現代・学園・日常'],['noble','王宮・ゴシック・和風時代物'],['wild','近未来・テック・荒野アクション']] },
+    { q: '3. こだわりたいチャームポイントは？', opts: [['cool','眼鏡や伏し目の知的さ'],['bright','笑顔が映える前髪・表情'],['noble','レース・髪飾り・気品ある襟元'],['wild','シャープな毛先・重厚な靴や小物']] },
+    { q: '4. 基本のカラーパレットは？', opts: [['cool','モノトーン・ネイビー・深緑'],['bright','白・ベージュ・明るい差し色'],['noble','深紅・金・ロイヤルパープル'],['wild','黒・カーキ・ネオンアクセント']] },
+    { q: '5. 立ち姿のシルエットは？', opts: [['cool','細身で縦のラインを強調'],['bright','動きやすく軽やかなAライン'],['noble','広がりのある裾・左右対称の美'],['wild','オーバーサイズや二層の崩し']] },
+    { q: '6. 髪型に求める印象は？', opts: [['cool','すっきり整った知的さ'],['bright','風に揺れる親しみやすさ'],['noble','艶と重みのある気品'],['wild','毛先の動き・非対称の尖り']] },
+    { q: '7. 瞳の質感・光り方は？', opts: [['cool','鋭く静かな光を宿す'],['bright','ハイライトが大きめ・表情豊か'],['noble','宝石のように澄んだ深い色'],['wild','猛禽類や猫のように鋭い眼光']] },
+    { q: '8. よく選ぶトップス・アウターは？', opts: [['cool','トレンチコート・チェスターコート'],['bright','カーディガン・パーカー・ジャケット'],['noble','立ち襟ブラウス・マント・羽織'],['wild','ライダース・テック系シェル']] },
+    { q: '9. 普段のボトムスの傾向は？', opts: [['cool','細身スラックス・タイトスカート'],['bright','プリーツ・デニム・動きやすいパンツ'],['noble','ロングスカート・礼装トラウザー'],['wild','カーゴパンツ・ジョッパーズ']] },
+    { q: '10. 足元（靴）のこだわりは？', opts: [['cool','ローファー・革のサイドゴアブーツ'],['bright','スニーカー・歩きやすい靴'],['noble','ヒール・装飾付きパンプス'],['wild','厚底ブーツ・コンバットブーツ']] },
+    { q: '11. レッグウェア・靴下の好みは？', opts: [['cool','シアータイツ・無地の黒ソックス'],['bright','ハイソックス・ルーズレッグウォーマー'],['noble','柄タイツ・レース縁ソックス'],['wild','機能性ソックス・ハーネス合わせ']] },
+    { q: '12. 象徴的な小物を1つ選ぶなら？', opts: [['cool','眼鏡・懐中時計・万年筆'],['bright','リボン・リュック・お守り'],['noble','かんざし・ロケットペンダント・手袋'],['wild','イヤーカフ・チョーカー・腰チェーン']] },
+    { q: '13. 表情や感情の見せ方は？', opts: [['cool','ポーカーフェイスでわずかな変化'],['bright','喜怒哀楽がそのまま顔に出る'],['noble','微笑みの奥に本心を隠す'],['wild','不敵な笑み・直球の感情表現']] },
+    { q: '14. 衣装の素材感の好みは？', opts: [['cool','マットなウール・張りのある綿'],['bright','柔らかいニット・カジュアルな布地'],['noble','シルク・ベルベット・繊細なレース'],['wild','レザー・ナイロン・金属パーツ']] },
+    { q: '15. キャラクターの弱点・ギャップは？', opts: [['cool','実は甘党・感情的な一面がある'],['bright','いざという時に誰より冷静'],['noble','庶民的な趣味・意外と負けず嫌い'],['wild','動物や子どもにはとても優しい']] },
+    { q: '16. 物語の中での役割は？', opts: [['cool','参謀・探偵・冷静な観察者'],['bright','主人公・ムードメーカー・相棒'],['noble','王族・師匠・宿命を背負う者'],['wild','孤高の戦士・反逆者・用心棒']] },
+    { q: '17. 好きな時間帯の雰囲気は？', opts: [['cool','雨上がりの夕方・静かな深夜'],['bright','爽やかな朝・放課後の陽だまり'],['noble','燭台の夜会・薄暮の庭園'],['wild','ネオンの夜・嵐の前の荒野']] },
+    { q: '18. 動きやすさ vs 装飾性の比率は？', opts: [['cool','やや機能重視（端正なシルエット）'],['bright','動きやすさ最優先'],['noble','装飾性・優雅さ重視'],['wild','装備感・アクセント重視']] },
+    { q: '19. 一目見て覚えさせたい記号は？', opts: [['cool','色付きの眼鏡やマフラー'],['bright','明るい差し色の髪飾り・靴'],['noble','家紋入りの留め具やブローチ'],['wild','片耳ピアス・傷跡・特徴的な襟']] },
+    { q: '20. 最終的な「らしさ」の決め手は？', opts: [['cool','引き算の美学と静かな色気'],['bright','親しみやすさと躍動感'],['noble','圧倒的な気品と物語性'],['wild','自由さと尖った存在感']] }
+  ];
+
+  const QUIZ_RESULTS = {
+    cool: { title: '静謐のミステリー・クール系', desc: '口数は少ないのに視線や佇まいで語るタイプ。引き算の配色と縦ライン、落ち着いた素材感が映えます。', picks: { hairStyle: ['センターパート', 'タッセルボブ'], outfit: ['ダーク・アカデミア'], details: ['眼鏡（リムレス/アンダーリム）', 'ローファー', 'シアータイツ・柄タイツ'], hairColor: ['銀髪 × 紅瞳'] } },
+    bright: { title: '王道・親しみやすいヒーロー/ヒロイン系', desc: '動きやすさと表情の見えやすさを重視。明るめトーンと機能アイテム、差し色小物で愛嬌が際立ちます。', picks: { hairStyle: ['シースルーバング', 'ポニーテール'], outfit: ['アイビー／トラッド', 'ゴープコア'], details: ['リボン・バレッタ', 'トレイルシューズ', 'ハイソックス・ニーハイ'], hairColor: ['黒髪 × 琥珀瞳'] } },
+    noble: { title: '高貴・耽美エレガント系', desc: '左右対称の整った髪型やクラシックな衣装が映えるタイプ。光沢・レース・差し色の赤や金が効果的です。', picks: { hairStyle: ['姫カット・ロング'], outfit: ['ゴシック・ブラウス（立ち襟/フリル）', '和装・羽織'], details: ['かんざし（玉簪・花簪）', 'レース縁キャミソール（見せるインナー）'], hairColor: ['銀髪 × 紅瞳'] } },
+    wild: { title: '疾走感・ワイルド＆テック系', desc: '毛先のシャープさや二層シルエット、重厚な足元で野性味と都会的な色気を両立させるのがおすすめ。', picks: { hairStyle: ['ウルフカット', 'クラゲカット（ジェリーフィッシュヘア）'], outfit: ['テックウェア'], details: ['片耳ピアス・イヤーカフ', 'チョーカー・チェーンネックレス', '厚底コンバットブーツ'], hairColor: ['黒髪 × 琥珀瞳'] } }
+  };
+
+  function getAiConfig() { try { return JSON.parse(localStorage.getItem(AI_KEY) || '{}'); } catch { return {}; } }
+  function updateAiBadge() {
+    const cfg = getAiConfig();
+    const b = document.getElementById('ai-mode-badge');
+    b.textContent = cfg.apiKey ? `Gemini連携中` : '内蔵エンジン';
+  }
+  async function callGemini(promptText) {
+    const cfg = getAiConfig();
+    if (!cfg.apiKey) return null;
+    const model = cfg.model || 'gemini-2.0-flash';
+    const res = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(model)}:generateContent?key=${encodeURIComponent(cfg.apiKey)}`, {
+      method: 'POST', headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ contents: [{ parts: [{ text: promptText }] }] })
+    });
+    if (!res.ok) throw new Error('HTTP ' + res.status);
+    const data = await res.json();
+    return data?.candidates?.[0]?.content?.parts?.[0]?.text || '';
+  }
+
+  function loadSSM() {
+    try { const raw = localStorage.getItem(SSM_KEY); if (raw) ssmData = JSON.parse(raw); } catch {}
+    document.body.classList.toggle('dark-mode', !!ssmData.darkMode);
+    const ps = document.getElementById('proj-select');
+    ps.innerHTML = (ssmData.projects || []).length
+      ? ssmData.projects.map(p => `<option value="${esc(p.id)}" ${p.id === ssmData.activeProjectId ? 'selected' : ''}>${esc(p.name)}</option>`).join('')
+      : '<option value="">SSM未作成</option>';
+    document.getElementById('total-parts-count').textContent = PARTS.length;
+    updateAiBadge();
+    refreshTargetChars();
+  }
+
+  function refreshTargetChars() {
+    const p = (ssmData.projects || []).find(x => x.id === (document.getElementById('proj-select').value || ssmData.activeProjectId));
+    const tc = document.getElementById('target-char');
+    const chars = p?.characters || [];
+    tc.innerHTML = `<option value="__new__">＋ 新規キャラとしてSSMへ作成</option>` + chars.map(c => `<option value="${esc(c.id)}">既存キャラ：${esc(c.name)}</option>`).join('');
+    const qChar = new URLSearchParams(location.search).get('charId');
+    if (qChar && chars.some(c => c.id === qChar)) tc.value = qChar;
+  }
+
+  function renderSelected() {
+    const chips = [];
+    Object.entries(selected).forEach(([k, arr]) => arr.forEach(v => chips.push({ k, v })));
+    const el = document.getElementById('selected-chips');
+    el.innerHTML = chips.length
+      ? chips.map(c => `<span class="inline-flex items-center gap-1 px-2.5 py-1 rounded-full bg-white border border-rose-200 font-bold text-rose-800">${esc(c.v)} <button data-rm="${c.k}:${esc(c.v)}" class="text-rose-400 hover:text-rose-700">×</button></span>`).join('')
+      : '<span class="opacity-60">下の図鑑カードをクリックしてパーツを選択してください</span>';
+    el.querySelectorAll('[data-rm]').forEach(b => b.onclick = () => {
+      const [k, ...rest] = b.dataset.rm.split(':');
+      const v = rest.join(':');
+      selected[k] = (selected[k] || []).filter(x => x !== v);
+      renderSelected(); renderParts();
+    });
+  }
+
+  function renderCatalog() {
+    const cats = ['すべて', ...Array.from(new Set(PARTS.map(p => p.cat)))];
+    document.getElementById('cat-filters').innerHTML = cats.map(c => `<button data-cat="${esc(c)}" class="px-3 py-1 rounded-xl text-xs font-bold ${activeCat === c ? 'bg-slate-900 text-white' : 'bg-white border border-slate-200 text-slate-600'}">${esc(c)}</button>`).join('');
+    document.querySelectorAll('[data-cat]').forEach(b => b.onclick = () => { activeCat = b.dataset.cat; renderCatalog(); });
+    renderParts();
+  }
+
+  function renderParts() {
+    const q = searchQuery.toLowerCase();
+    const list = PARTS.filter(p => {
+      if (activeCat !== 'すべて' && p.cat !== activeCat) return false;
+      if (activeTier !== 'all' && p.tier !== activeTier) return false;
+      if (onlyWithImg && !p.img) return false;
+      if (q && !(p.name + p.cat + p.vibe + p.desc).toLowerCase().includes(q)) return false;
+      return true;
+    });
+    const grid = document.getElementById('parts-grid');
+    grid.innerHTML = list.length ? list.map((p, i) => {
+      const isSel = (selected[p.field] || []).includes(p.name);
+      const tierCls = p.tier === 'マイナー' ? 'bg-violet-50 text-violet-700' : 'bg-emerald-50 text-emerald-700';
+      return `
+        <button data-pick="${i}" class="card text-left bg-white rounded-2xl border-2 p-4 space-y-2.5 transition shadow-xs ${isSel ? 'border-rose-500 ring-2 ring-rose-100' : 'border-slate-200 hover:border-rose-300'}">
+          ${p.img
+            ? `<div class="relative w-full h-40 rounded-xl overflow-hidden border border-slate-200 bg-slate-50"><img src="${esc(p.img)}" alt="${esc(p.name)}" class="w-full h-full object-contain" onerror="this.parentElement.style.display='none';this.parentElement.nextElementSibling.style.display='block';" /></div><div style="display:none">${p.svg}</div>`
+            : p.svg}
+          <div class="flex items-center justify-between gap-2 flex-wrap">
+            <div class="flex items-center gap-1">
+              <span class="px-2 py-0.5 rounded-full bg-rose-50 text-rose-700 text-[10px] font-bold">${esc(p.cat)}</span>
+              <span class="px-1.5 py-0.5 rounded-full ${tierCls} text-[10px] font-bold">${esc(p.tier || 'メジャー')}</span>
+            </div>
+            ${isSel ? '<span class="text-[11px] font-extrabold text-rose-600">✓ 選択中</span>' : ''}
+          </div>
+          <div class="font-extrabold text-sm">${esc(p.name)}</div>
+          <div class="text-[11px] font-semibold text-amber-700">印象：${esc(p.vibe)}</div>
+          <p class="text-xs opacity-75 leading-relaxed">${esc(p.desc)}</p>
+        </button>
+      `;
+    }).join('') : '<div class="col-span-full text-center py-10 text-xs opacity-60">該当するパーツが見つかりません。</div>';
+    grid.querySelectorAll('[data-pick]').forEach(b => b.onclick = () => {
+      const p = list[Number(b.dataset.pick)];
+      const arr = selected[p.field] || (selected[p.field] = []);
+      if (arr.includes(p.name)) selected[p.field] = arr.filter(x => x !== p.name);
+      else arr.push(p.name);
+      renderSelected(); renderParts();
+    });
+  }
+
+  function renderQuiz() {
+    document.getElementById('quiz-questions').innerHTML = QUIZ.map((item, qi) => `
+      <div class="space-y-2">
+        <div class="font-bold">${esc(item.q)}</div>
+        <div class="grid grid-cols-2 sm:grid-cols-4 gap-2">
+          ${item.opts.map(([val, lbl], oi) => `
+            <label class="flex items-center gap-2 p-2.5 rounded-xl border border-slate-200 bg-slate-50 cursor-pointer text-xs font-semibold">
+              <input type="radio" name="qz_${qi}" value="${val}" ${oi === 0 ? 'checked' : ''} class="accent-rose-500" />
+              <span>${esc(lbl)}</span>
+            </label>
+          `).join('')}
+        </div>
+      </div>
+    `).join('');
+  }
+
+  document.getElementById('quiz-run').onclick = () => {
+    const q0 = document.querySelector('input[name="qz_0"]:checked')?.value || 'cool';
+    const q1 = document.querySelector('input[name="qz_1"]:checked')?.value || 'modern';
+    const q2 = document.querySelector('input[name="qz_2"]:checked')?.value || 'eyes';
+    const base = QUIZ_RESULTS[q0] || QUIZ_RESULTS.cool;
+    const picks = { hairStyle: [...(base.picks.hairStyle||[])], outfit: [...(base.picks.outfit||[])], details: [...(base.picks.details||[])], atmosphere: [], hairColor: [...(base.picks.hairColor||[])] };
+    // Factor in Q2 (world/genre)
+    if (q1 === 'jp' && !picks.outfit.includes('和装・羽織')) picks.outfit.push('和装・羽織');
+    if (q1 === 'jp' && !picks.details.includes('草履・下駄')) picks.details.push('草履・下駄');
+    if (q1 === 'tech' && !picks.outfit.includes('テックウェア')) picks.outfit.push('テックウェア');
+    if (q1 === 'mystery' && !picks.outfit.includes('ロングコート（トレンチ/マント）')) picks.outfit.push('ロングコート（トレンチ/マント）');
+    // Factor in Q3 (charm point)
+    if (q2 === 'acc' && !picks.details.includes('眼鏡（リムレス/アンダーリム）')) picks.details.push('眼鏡（リムレス/アンダーリム）');
+    if (q2 === 'silhouette' && !picks.hairStyle.includes('マレットヘア')) picks.hairStyle.push('タッセルボブ');
+
+    const box = document.getElementById('quiz-result');
+    box.classList.remove('hidden');
+    box.innerHTML = `
+      <div class="text-xs font-bold text-rose-600">診断結果</div>
+      <div class="text-xl font-extrabold text-rose-950">${esc(base.title)}</div>
+      <p class="text-xs text-slate-700 leading-relaxed">${esc(base.desc)}</p>
+      <div class="flex flex-wrap gap-1.5 text-xs">
+        ${Object.values(picks).flat().map(n => `<span class="px-2.5 py-1 rounded-full bg-white border border-rose-200 font-bold text-rose-800">${esc(n)}</span>`).join('')}
+      </div>
+      <button id="apply-quiz-btn" class="px-4 py-2 rounded-xl bg-rose-500 text-white text-xs font-bold">この組み合わせを選択レシピにセット</button>
+    `;
+    document.getElementById('apply-quiz-btn').onclick = () => {
+      selected = picks;
+      renderSelected(); renderParts(); toast('診断結果をレシピに反映しました');
+    };
+  };
+
+  document.getElementById('ai-look-btn').onclick = async () => {
+    const req = document.getElementById('ai-look-req').value.trim();
+    if (!req) return;
+    const cfg = getAiConfig();
+    if (cfg.apiKey) {
+      toast('AIで最適なパーツを選定中...');
+      try {
+        const names = PARTS.map(p => `${p.name}(${p.field})`).join('、');
+        const raw = await callGemini(`要望「${req}」に最も合うパーツを以下の候補から3〜7個選び、JSON配列のみで返してください。\n候補: ${names}\n形式: ["パーツ名1","パーツ名2"]`);
+        const picked = JSON.parse(raw.replace(/```json|```/g, '').trim());
+        if (Array.isArray(picked) && picked.length) {
+          selected = EMPTY_SEL();
+          picked.forEach(n => {
+            const part = PARTS.find(p => p.name === n);
+            if (part && !selected[part.field].includes(part.name)) selected[part.field].push(part.name);
+          });
+          renderSelected(); renderParts(); toast('AIが組み合わせを提案しました'); return;
+        }
+      } catch (e) { toast('AI通信に失敗したため内蔵エンジンで提案しました'); }
+    }
+    selected = EMPTY_SEL();
+    PARTS.forEach(p => {
+      const hit = req.includes(p.name.split('（')[0]) || (p.name === 'ダーク・アカデミア' && /アカデミア|図書|文学/.test(req)) || (p.name === 'クラゲカット（ジェリーフィッシュヘア）' && /クラゲ|ジェリー/.test(req)) || (p.name === 'タッセルボブ' && /タッセル|ボブ/.test(req)) || (p.name === '厚底コンバットブーツ' && /ブーツ|厚底/.test(req)) || (p.name === 'かんざし（玉簪・花簪）' && /かんざし|和/.test(req)) || (p.name === '草履・下駄' && /草履|下駄|和/.test(req)) || (p.name === 'アイビー／トラッド' && /トラッド|アイビー|制服/.test(req)) || (p.name === 'テックウェア' && /テック|近未来/.test(req)) || (p.name === 'ゴープコア' && /ゴープ|アウトドア/.test(req));
+      if (hit && !selected[p.field].includes(p.name)) selected[p.field].push(p.name);
+    });
+    if (!Object.values(selected).flat().length) {
+      let key = 'cool';
+      if (/元気|ツイン|ポップ|可愛|明る/.test(req)) key = 'bright';
+      else if (/貴族|ゴシック|和|姫|高貴/.test(req)) key = 'noble';
+      else if (/ワイルド|ウルフ|ロック|強/.test(req)) key = 'wild';
+      const base = QUIZ_RESULTS[key];
+      Object.entries(base.picks).forEach(([k, arr]) => selected[k] = [...arr]);
+    }
+    renderSelected(); renderParts(); toast('要望に合わせてパーツを組み合わせました');
+  };
+
+  document.getElementById('clear-sel-btn').onclick = () => { selected = EMPTY_SEL(); renderSelected(); renderParts(); };
+
+  document.getElementById('export-recipe-btn').onclick = () => {
+    const entries = [];
+    const labelMap = { hairStyle: '髪型・シルエット', hairColor: '髪色', outfit: '服装・系統', details: '小物・ディテール', atmosphere: '雰囲気・属性' };
+    Object.entries(selected).forEach(([k, arr]) => {
+      if (arr && arr.length) entries.push({ label: labelMap[k] || k, items: arr });
+    });
+    if (!entries.length) { toast('先に図鑑からパーツを1つ以上選んでください'); return; }
+    const tc = document.getElementById('target-char');
+    const charLabel = tc.value === '__new__' ? '新規キャラクター' : (tc.options[tc.selectedIndex]?.text || '').replace(/^既存キャラ：/, '');
+    const canvas = document.createElement('canvas');
+    const W = 900;
+    const rowH = 92;
+    const H = 170 + entries.length * rowH + 60;
+    canvas.width = W; canvas.height = H;
+    const ctx = canvas.getContext('2d');
+    const bg = ctx.createLinearGradient(0, 0, W, H);
+    bg.addColorStop(0, '#fff1f2'); bg.addColorStop(1, '#fffbeb');
+    ctx.fillStyle = bg; ctx.fillRect(0, 0, W, H);
+    ctx.strokeStyle = '#fda4af'; ctx.lineWidth = 4; ctx.strokeRect(20, 20, W - 40, H - 40);
+    ctx.fillStyle = '#881337'; ctx.font = 'bold 30px "Noto Sans JP", sans-serif';
+    ctx.fillText('キャラ見た目レシピカード', 48, 76);
+    ctx.fillStyle = '#475569'; ctx.font = 'bold 18px "Noto Sans JP", sans-serif';
+    ctx.fillText(`対象：${charLabel}`, 48, 114);
+    let y = 160;
+    entries.forEach(en => {
+      ctx.fillStyle = '#ffffff';
+      ctx.fillRect(48, y, W - 96, rowH - 16);
+      ctx.strokeStyle = '#fecdd3'; ctx.lineWidth = 2;
+      ctx.strokeRect(48, y, W - 96, rowH - 16);
+      ctx.fillStyle = '#e11d48'; ctx.font = 'bold 15px "Noto Sans JP", sans-serif';
+      ctx.fillText(en.label, 68, y + 28);
+      ctx.fillStyle = '#1e293b'; ctx.font = 'bold 18px "Noto Sans JP", sans-serif';
+      const txt = en.items.join(' / ');
+      ctx.fillText(txt.length > 42 ? txt.slice(0, 42) + '…' : txt, 68, y + 58);
+      y += rowH;
+    });
+    ctx.fillStyle = '#94a3b8'; ctx.font = '13px "Noto Sans JP", sans-serif';
+    ctx.fillText('Generated by SSM — 推し・自キャラの属性・見た目まとめ＋診断', 48, H - 36);
+    const a = document.createElement('a');
+    a.download = `look_recipe_${charLabel.replace(/[^a-zA-Z0-9぀-龯_-]/g, '_')}.png`;
+    a.href = canvas.toDataURL('image/png');
+    a.click();
+    toast('見た目レシピカード（PNG）を保存しました');
+  };
+
+  document.getElementById('send-ssm-btn').onclick = () => {
+    if (!ssmData.projects.length) {
+      ssmData.projects.push({ id: 'proj_' + Date.now(), name: '見た目まとめからの作品', characters: [], deepRelations: [], org: { nodes: [], links: [], history: [], roster: [], layoutDir: 'vertical', vp: { x: 24, y: 24, scale: 1 } }, mapData: { objects: [], routes: [], groups: [], charTokens: [] }, plot: { overalls: [], activeOverallIdx: 0, parts: [], standaloneChapters: [], standaloneEpisodes: [], foreshadowings: [] }, userDict: [], glossary: [], magicSystem: { vp: { x: 30, y: 30, scale: 1 }, nodes: [], links: [] }, timelineEvents: [] });
+      ssmData.activeProjectId = ssmData.projects[0].id;
+    }
+    const p = ssmData.projects.find(x => x.id === (document.getElementById('proj-select').value || ssmData.activeProjectId)) || ssmData.projects[0];
+    const targetId = document.getElementById('target-char').value;
+    let ch = targetId === '__new__' ? null : p.characters.find(c => c.id === targetId);
+    if (!ch) {
+      ch = {
+        id: 'c_' + Date.now(), name: '新規キャラ（見た目連携）', color: '#e11d48', avatarUrl: '', template: 'novel', activeFormIdx: 0,
+        forms: [{ formName: '現在編', avatarUrl: '', age: '', gender: '', birthday: '', height: '', weight: '', bodyType: '', threeSizes: '', hairColor: '', eyeColor: '', hairStyle: '', outfit: '', atmosphere: '', appearance: '', pronoun: '', tone: '', personality: '', skill: '', ability: '', equipment: '', relationships: [], story: '', freeMemo: '', custom: {} }]
+      };
+      p.characters.push(ch);
+    }
+    const f = ch.forms[Math.min(ch.activeFormIdx || 0, ch.forms.length - 1)];
+    if (selected.hairStyle.length) f.hairStyle = selected.hairStyle.join(' / ');
+    if (selected.outfit.length) f.outfit = selected.outfit.join(' / ');
+    if (selected.details.length) f.appearance = [f.appearance, selected.details.join(' / ')].filter(Boolean).join(' | ');
+    if (selected.atmosphere.length) f.atmosphere = selected.atmosphere.join(' / ');
+    if (selected.hairColor.length) f.hairColor = selected.hairColor.join(' / ');
+    localStorage.setItem(SSM_KEY, JSON.stringify(ssmData));
+    refreshTargetChars();
+    toast(`SSM「${ch.name}」のプロフィールへ反映しました`);
+  };
+
+  document.querySelectorAll('.tab-btn').forEach(b => b.onclick = () => {
+    const t = b.dataset.tab;
+    document.querySelectorAll('.tab-btn').forEach(x => x.className = `tab-btn px-3.5 py-1.5 rounded-lg ${x.dataset.tab === t ? 'bg-rose-500 text-white' : 'opacity-70'}`);
+    document.getElementById('view-catalog').classList.toggle('hidden', t !== 'catalog');
+    document.getElementById('view-quiz').classList.toggle('hidden', t !== 'quiz');
+  });
+  document.querySelectorAll('.tier-btn').forEach(b => b.onclick = () => {
+    activeTier = b.dataset.tier;
+    document.querySelectorAll('.tier-btn').forEach(x => x.className = `tier-btn px-2.5 py-1.5 rounded-lg ${x.dataset.tier === activeTier ? 'bg-slate-900 text-white' : 'bg-slate-100 sub-panel opacity-80'}`);
+    renderParts();
+  });
+  document.getElementById('search-input').addEventListener('input', e => { searchQuery = e.target.value; renderParts(); });
+  document.getElementById('proj-select').onchange = (e) => { ssmData.activeProjectId = e.target.value; localStorage.setItem(SSM_KEY, JSON.stringify(ssmData)); refreshTargetChars(); };
+  document.getElementById('theme-btn').onclick = () => { ssmData.darkMode = !ssmData.darkMode; localStorage.setItem(SSM_KEY, JSON.stringify(ssmData)); document.body.classList.toggle('dark-mode', ssmData.darkMode); };
+
+  // AI settings modal
+  const openModal = (title, html) => { document.getElementById('modal-title').textContent = title; document.getElementById('modal-body').innerHTML = html; document.getElementById('modal-bg').classList.remove('hidden'); document.getElementById('modal-bg').classList.add('flex'); };
+  const closeModal = () => { document.getElementById('modal-bg').classList.add('hidden'); document.getElementById('modal-bg').classList.remove('flex'); };
+  document.getElementById('modal-close').onclick = closeModal;
+  document.getElementById('ai-config-btn').onclick = () => {
+    const cfg = getAiConfig();
+    const mode = cfg.aiMode || (cfg.proxyUrl ? 'proxy' : 'byok');
+    openModal('AI連携設定（自前キー／運営プロキシ切替）', `
+      <p class="text-xs opacity-70 leading-relaxed">ユーザー自身のAPIキー方式と、運営側がAI処理を肩代わりするプロキシ方式を切り替えられます。未設定でも内蔵エンジンで全機能が使えます。</p>
+      <div><label class="block text-xs font-bold mb-1">接続方式</label><select id="cfg-mode" class="w-full px-3 py-2 rounded-xl border border-slate-200 text-xs font-semibold"><option value="byok" ${mode==='byok'?'selected':''}>自前APIキー方式（ブラウザ内保存）</option><option value="proxy" ${mode==='proxy'?'selected':''}>運営AIプロキシ方式（APIキー不要）</option></select></div>
+      <div id="cfg-byok-box" class="${mode==='proxy'?'hidden':''}"><label class="block text-xs font-bold mb-1">Gemini APIキー</label><input id="cfg-key" type="password" value="${esc(cfg.apiKey || '')}" placeholder="AIza..." class="w-full px-3 py-2 rounded-xl border border-slate-200 text-xs" /></div>
+      <div id="cfg-proxy-box" class="${mode==='proxy'?'':'hidden'}"><label class="block text-xs font-bold mb-1">運営プロキシURL</label><input id="cfg-proxy" type="url" value="${esc(cfg.proxyUrl || '')}" placeholder="https://your-proxy.example/api/generate" class="w-full px-3 py-2 rounded-xl border border-slate-200 text-xs" /></div>
+      <div><label class="block text-xs font-bold mb-1">モデル名</label><input id="cfg-model" value="${esc(cfg.model || 'gemini-2.0-flash')}" class="w-full px-3 py-2 rounded-xl border border-slate-200 text-xs" /></div>
+      <div class="flex justify-end gap-2"><button id="cfg-clear" class="px-3 py-2 rounded-xl bg-rose-50 text-rose-600 text-xs font-bold">解除</button><button id="cfg-save" class="px-4 py-2 rounded-xl bg-violet-600 text-white text-xs font-bold">保存</button></div>
+    `);
+    document.getElementById('cfg-mode').onchange = (e) => {
+      const isP = e.target.value === 'proxy';
+      document.getElementById('cfg-byok-box').classList.toggle('hidden', isP);
+      document.getElementById('cfg-proxy-box').classList.toggle('hidden', !isP);
+    };
+    document.getElementById('cfg-save').onclick = () => {
+      const next = { aiMode: document.getElementById('cfg-mode').value, apiKey: document.getElementById('cfg-key').value.trim(), proxyUrl: document.getElementById('cfg-proxy').value.trim(), model: document.getElementById('cfg-model').value.trim() || 'gemini-2.0-flash' };
+      localStorage.setItem(AI_KEY, JSON.stringify(next)); updateAiBadge(); closeModal(); toast('AI設定を保存しました');
+    };
+    document.getElementById('cfg-clear').onclick = () => { localStorage.removeItem(AI_KEY); updateAiBadge(); closeModal(); toast('AI設定を解除しました'); };
+  };
+
+  loadSSM();
+  renderCatalog();
+  renderSelected();
+  renderQuiz();
+  </script>
+
+<!-- SSM_STORAGE_HUD -->
+<div id="ssm-storage-hud" class="no-print fixed bottom-3 left-3 z-40 text-[11px] font-sans" style="max-width:260px;">
+  <style>
+    @media print { #ssm-storage-hud { display: none !important; } }
+    #ssm-storage-panel { box-shadow: 0 10px 25px rgba(15,23,42,.14); }
+  </style>
+  <button id="ssm-storage-toggle" type="button" aria-label="保存容量とバックアップ状況を開く" class="flex items-center gap-1.5 px-2.5 py-1.5 rounded-full bg-white/95 border border-slate-200 text-slate-700 shadow-sm hover:bg-slate-50 transition">
+    <span id="ssm-storage-dot" class="inline-block w-2 h-2 rounded-full bg-emerald-500"></span>
+    <span id="ssm-storage-label" class="font-bold tabular-nums">保存容量 --</span>
+    <span id="ssm-backup-badge" class="hidden px-1.5 py-0.5 rounded-full bg-amber-100 text-amber-800 text-[10px] font-bold">要バックアップ</span>
+  </button>
+  <div id="ssm-storage-panel" class="hidden mt-1.5 p-3 rounded-2xl bg-white border border-slate-200 text-slate-700 space-y-2">
+    <div class="flex items-center justify-between gap-2">
+      <span class="font-extrabold text-xs">保存容量（目安 5MB）</span>
+      <button id="ssm-storage-close" type="button" aria-label="保存容量パネルを閉じる" class="text-slate-400 hover:text-slate-700 text-xs font-bold px-1">✕</button>
+    </div>
+    <div class="w-full h-2 rounded-full bg-slate-100 overflow-hidden">
+      <div id="ssm-storage-bar" class="h-full bg-emerald-500 transition-all" style="width:0%"></div>
+    </div>
+    <div class="flex justify-between text-[10px] text-slate-500 tabular-nums">
+      <span id="ssm-storage-detail">合計: -- KB</span>
+      <span id="ssm-storage-ssm">SSM: -- KB</span>
+    </div>
+    <div id="ssm-backup-info" class="text-[10px] text-slate-500">最終バックアップ: 未実施</div>
+    <div class="flex gap-1.5">
+      <button id="ssm-backup-export" type="button" aria-label="全データをJSONバックアップ保存" class="flex-1 px-2.5 py-1.5 rounded-xl bg-slate-900 text-white font-bold text-[10px] hover:bg-slate-800">JSONバックアップ保存</button>
+    </div>
+  </div>
+</div>
+<script>
+(function(){
+  const QUOTA_BYTES = 5 * 1024 * 1024;
+  const BACKUP_KEY = 'ssm_last_backup_at';
+  function calcBytes() {
+    let total = 0, ssmBytes = 0;
+    try {
+      for (let i = 0; i < localStorage.length; i++) {
+        const k = localStorage.key(i) || '';
+        const v = localStorage.getItem(k) || '';
+        const sz = (k.length + v.length) * 2;
+        total += sz;
+        if (k === 'ssm_creator_studio_v3') ssmBytes = sz;
+      }
+    } catch {}
+    return { total, ssmBytes };
+  }
+  function updateHud() {
+    const { total, ssmBytes } = calcBytes();
+    const pct = Math.min(100, (total / QUOTA_BYTES) * 100);
+    const totalKb = (total / 1024).toFixed(1);
+    const ssmKb = (ssmBytes / 1024).toFixed(1);
+    const totalMb = (total / (1024 * 1024)).toFixed(2);
+    const lbl = document.getElementById('ssm-storage-label');
+    const bar = document.getElementById('ssm-storage-bar');
+    const dot = document.getElementById('ssm-storage-dot');
+    const det = document.getElementById('ssm-storage-detail');
+    const ssmEl = document.getElementById('ssm-storage-ssm');
+    const bBadge = document.getElementById('ssm-backup-badge');
+    const bInfo = document.getElementById('ssm-backup-info');
+    if (!lbl || !bar) return;
+    lbl.textContent = `容量 ${totalMb}MB (${pct.toFixed(0)}%)`;
+    bar.style.width = `${Math.max(2, pct).toFixed(1)}%`;
+    det.textContent = `合計: ${totalKb} KB`;
+    ssmEl.textContent = `SSM: ${ssmKb} KB`;
+    const colorCls = pct >= 80 ? 'bg-rose-500' : (pct >= 60 ? 'bg-amber-500' : 'bg-emerald-500');
+    bar.className = `h-full transition-all ${colorCls}`;
+    dot.className = `inline-block w-2 h-2 rounded-full ${colorCls}`;
+    let last = '';
+    let needBackup = false;
+    try {
+      last = localStorage.getItem(BACKUP_KEY) || '';
+      if (!last) { needBackup = ssmBytes > 1024; }
+      else {
+        const diffDays = (Date.now() - Number(last)) / (1000 * 60 * 60 * 24);
+        if (diffDays >= 7) needBackup = true;
+      }
+    } catch {}
+    if (bInfo) {
+      bInfo.textContent = last
+        ? `最終バックアップ: ${new Date(Number(last)).toLocaleDateString('ja-JP')}`
+        : '最終バックアップ: 未実施（7日毎の保存を推奨）';
+    }
+    if (bBadge) bBadge.classList.toggle('hidden', !needBackup);
+  }
+  const toggle = document.getElementById('ssm-storage-toggle');
+  const panel = document.getElementById('ssm-storage-panel');
+  const closeBtn = document.getElementById('ssm-storage-close');
+  const expBtn = document.getElementById('ssm-backup-export');
+  if (toggle && panel) {
+    toggle.addEventListener('click', () => { updateHud(); panel.classList.toggle('hidden'); });
+  }
+  if (closeBtn && panel) closeBtn.addEventListener('click', () => panel.classList.add('hidden'));
+  if (expBtn) {
+    expBtn.addEventListener('click', () => {
+      try {
+        const payload = {};
+        for (let i = 0; i < localStorage.length; i++) {
+          const k = localStorage.key(i);
+          if (k && k.startsWith('ssm_')) payload[k] = localStorage.getItem(k);
+        }
+        const blob = new Blob([JSON.stringify(payload, null, 2)], { type: 'application/json;charset=utf-8' });
+        const d = new Date();
+        const stamp = `${d.getFullYear()}${String(d.getMonth()+1).padStart(2,'0')}${String(d.getDate()).padStart(2,'0')}`;
+        const a = document.createElement('a');
+        a.href = URL.createObjectURL(blob);
+        a.download = `ssm_backup_${stamp}.json`;
+        a.click();
+        setTimeout(() => URL.revokeObjectURL(a.href), 1000);
+        localStorage.setItem(BACKUP_KEY, String(Date.now()));
+        updateHud();
+      } catch {}
+    });
+  }
+  updateHud();
+  setInterval(updateHud, 15000);
+})();
+</script>
+<script src="./ssm-snapshots.js" defer></script>
+</body>
+</html>

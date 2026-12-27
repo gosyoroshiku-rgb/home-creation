@@ -1,0 +1,1089 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>プレ用原稿用紙・文字数チェッカー ― SSM連携ツール</title>
+  <script src="https://cdn.tailwindcss.com/3.4.17"></script>
+  <script src="https://unpkg.com/lucide@0.460.0/dist/umd/lucide.min.js"></script>
+  <style>
+    @import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Noto+Sans+JP:wght@400;500;600;700;800&family=Noto+Serif+JP:wght@400;600;700&display=swap');
+    body { font-family: 'Inter', 'Noto Sans JP', sans-serif; background: #f8fafc; color: #0f172a; }
+    .font-serif-jp { font-family: 'Noto Serif JP', serif; }
+    body.dark-mode { background: #020617; color: #f1f5f9; }
+    body.dark-mode .card, body.dark-mode header, body.dark-mode aside { background: #0f172a !important; border-color: #1e293b !important; color: #f1f5f9 !important; }
+    body.dark-mode .sub-panel { background: #1e293b !important; border-color: #334155 !important; }
+    body.dark-mode input, body.dark-mode select, body.dark-mode textarea { background: #020617 !important; border-color: #334155 !important; color: #f1f5f9 !important; }
+    .genko-vertical {
+      writing-mode: vertical-rl;
+      text-orientation: upright;
+      font-family: 'Noto Serif JP', serif;
+      line-height: 2.1rem;
+      letter-spacing: 0.15rem;
+      background-image: linear-gradient(to left, rgba(16, 185, 129, 0.25) 1px, transparent 1px), linear-gradient(to bottom, rgba(16, 185, 129, 0.18) 1px, transparent 1px);
+      background-size: 2.1rem 1.35rem;
+      padding: 1.5rem 1.25rem;
+      overflow-x: auto;
+      min-height: 460px;
+      max-height: 68vh;
+      white-space: pre-wrap;
+    }
+    body.dark-mode .genko-vertical {
+      background-color: #0b1120 !important;
+      background-image: linear-gradient(to left, rgba(52, 211, 153, 0.22) 1px, transparent 1px), linear-gradient(to bottom, rgba(52, 211, 153, 0.14) 1px, transparent 1px);
+    }
+    .dict-mark { background: rgba(250, 204, 21, 0.45); border-bottom: 2px solid #eab308; border-radius: 2px; padding: 0 2px; cursor: help; }
+    body.dark-mode .dict-mark { background: rgba(234, 179, 8, 0.28); color: #fef08a; }
+    .scrollbar-thin::-webkit-scrollbar { width: 6px; height: 6px; }
+    .scrollbar-thin::-webkit-scrollbar-thumb { background: rgba(148,163,184,0.5); border-radius: 999px; }
+    @media print {
+      @page { size: A4 landscape; margin: 14mm; }
+      body { background: #fff !important; color: #111 !important; }
+      header, aside, #toast, #ai-panel, .no-print, #view-edit, #view-dict { display: none !important; }
+      #view-vertical { display: block !important; padding: 0 !important; }
+      #view-vertical > p { display: none !important; }
+      #view-vertical > div { border: none !important; background: #fff !important; }
+      .genko-vertical {
+        max-height: none !important;
+        min-height: 0 !important;
+        overflow: visible !important;
+        padding: 0 !important;
+        font-size: 13pt !important;
+        line-height: 2.0 !important;
+        background: #fff !important;
+        color: #111 !important;
+      }
+      main, .card { border: none !important; box-shadow: none !important; margin: 0 !important; padding: 0 !important; max-width: none !important; width: 100% !important; display: block !important; }
+      .card > div:not(#view-vertical) { display: none !important; }
+    }
+    .bouten { text-emphasis: filled dot; -webkit-text-emphasis: filled dot; text-emphasis-position: over right; -webkit-text-emphasis-position: over right; }
+    .tcy { text-combine-upright: all; -webkit-text-combine: horizontal; }
+    ruby { ruby-position: over; -webkit-ruby-position: before; ruby-align: center; }
+    ruby rt { font-size: 0.56em; line-height: 1; opacity: 0.88; font-weight: 500; }
+    .genko-vertical ruby { writing-mode: vertical-rl; ruby-position: over; -webkit-ruby-position: before; }
+    .genko-vertical ruby rt { font-size: 0.55em; opacity: 0.88; letter-spacing: 0; }
+    .genko-vertical-ta {
+      writing-mode: vertical-rl;
+      text-orientation: upright;
+      font-family: 'Noto Serif JP', serif;
+      line-height: 2.1rem;
+      letter-spacing: 0.12rem;
+      width: 100%;
+      min-height: 460px;
+      height: 62vh;
+      padding: 1.5rem 1.25rem;
+      background-image: linear-gradient(to left, rgba(16, 185, 129, 0.22) 1px, transparent 1px), linear-gradient(to bottom, rgba(16, 185, 129, 0.14) 1px, transparent 1px);
+      background-size: 2.1rem 1.35rem;
+      white-space: pre-wrap;
+    }
+  </style>
+  <link rel="manifest" href="./manifest.json" />
+</head>
+<body class="min-h-screen flex flex-col">
+  <div id="toast" class="fixed bottom-4 right-4 z-50 flex flex-col gap-2 pointer-events-none"></div>
+
+  <header class="bg-white border-b border-slate-200 sticky top-0 z-30">
+    <div class="max-w-7xl mx-auto px-3 sm:px-4 h-14 flex items-center justify-between gap-2">
+      <div class="flex items-center gap-2 min-w-0">
+        <a href="./ssm.html" class="flex items-center gap-2 shrink-0">
+          <div class="w-8 h-8 rounded-xl bg-gradient-to-br from-emerald-600 to-teal-600 text-white flex items-center justify-center font-bold text-sm">S</div>
+          <span class="font-bold text-sm whitespace-nowrap">SSM <span class="hidden sm:inline text-xs font-normal opacity-70">― 原稿用紙・文字数チェッカー</span></span>
+        </a>
+        <nav class="hidden lg:flex items-center gap-1 ml-2 bg-slate-100 sub-panel p-1 rounded-xl text-xs font-semibold">
+          <a href="./ssm.html" class="px-2.5 py-1 rounded-lg hover:bg-white/70 whitespace-nowrap">主サイト</a>
+          <a href="./name-generator.html" class="px-2.5 py-1 rounded-lg hover:bg-white/70 whitespace-nowrap">名前生成</a>
+          <a href="./appearance-guide.html" class="px-2.5 py-1 rounded-lg hover:bg-white/70 whitespace-nowrap">見た目まとめ＋診断</a>
+          <a href="./manuscript-editor.html" class="px-2.5 py-1 rounded-lg bg-emerald-600 text-white whitespace-nowrap">原稿用紙</a>
+          <a href="./prompt-gacha.html" class="px-2.5 py-1 rounded-lg hover:bg-white/70 whitespace-nowrap">お題ガチャ</a>
+        </nav>
+      </div>
+      <div class="flex items-center gap-1.5 shrink-0">
+        <select id="proj-select" aria-label="連携先SSMプロジェクト" class="text-xs font-semibold bg-slate-50 border border-slate-200 rounded-xl px-2 py-1.5 max-w-[140px] truncate" title="連携先SSMプロジェクト"></select>
+        <button id="ai-config-btn" aria-label="AI設定を開く" class="px-2.5 py-1.5 rounded-xl bg-violet-50 border border-violet-200 text-violet-700 text-xs font-bold whitespace-nowrap">AI設定</button>
+        <button id="theme-btn" class="p-1.5 rounded-xl bg-white border border-slate-200 text-xs" title="テーマ切替" aria-label="テーマ切替">🌙</button>
+      </div>
+    </div>
+    <div class="lg:hidden flex items-center gap-1 px-2 py-1 bg-slate-50 sub-panel border-t border-slate-100 overflow-x-auto text-[11px] font-semibold">
+      <a href="./ssm.html" class="px-2.5 py-1 rounded-lg shrink-0 whitespace-nowrap">主サイト</a>
+      <a href="./name-generator.html" class="px-2.5 py-1 rounded-lg shrink-0 whitespace-nowrap">名前生成</a>
+      <a href="./appearance-guide.html" class="px-2.5 py-1 rounded-lg shrink-0 whitespace-nowrap">見た目まとめ＋診断</a>
+      <a href="./manuscript-editor.html" class="px-2.5 py-1 rounded-lg bg-emerald-600 text-white shrink-0 whitespace-nowrap">原稿用紙</a>
+      <a href="./prompt-gacha.html" class="px-2.5 py-1 rounded-lg shrink-0 whitespace-nowrap">お題ガチャ</a>
+    </div>
+  </header>
+
+  <div class="flex-1 flex flex-col lg:flex-row max-w-[1500px] w-full mx-auto">
+    <!-- Left Sidebar: Parts / Chapters / Episodes -->
+    <aside class="lg:w-72 shrink-0 bg-white border-b lg:border-b-0 lg:border-r border-slate-200 flex flex-col max-h-[42vh] lg:max-h-[calc(100vh-3.5rem)] lg:sticky lg:top-14">
+      <div class="p-3 border-b border-slate-100 flex items-center justify-between gap-2">
+        <span class="text-xs font-extrabold">部・章・話リスト</span>
+        <div class="flex gap-1">
+          <button id="add-part-btn" class="px-2 py-1 rounded-lg bg-slate-100 sub-panel text-[10px] font-bold hover:opacity-80">＋部</button>
+          <button id="add-ep-btn" class="px-2 py-1 rounded-lg bg-emerald-600 text-white text-[10px] font-bold hover:bg-emerald-700">＋話</button>
+        </div>
+      </div>
+      <div id="tree-list" class="p-2.5 flex-1 overflow-y-auto scrollbar-thin space-y-2 text-xs"></div>
+      <div class="p-3 border-t border-slate-100 bg-slate-50 sub-panel text-[11px] flex items-center justify-between">
+        <span id="project-total-chars" class="font-bold">総計: 0字</span>
+        <button id="export-all-btn" class="text-emerald-700 font-bold hover:underline">全話TXT出力</button>
+      </div>
+    </aside>
+
+    <!-- Main Editor Area -->
+    <main class="flex-1 p-4 sm:p-5 space-y-4 min-w-0">
+      <!-- AI Assistant Bar -->
+      <div class="card bg-gradient-to-r from-violet-50 to-emerald-50 border border-violet-200 rounded-2xl p-3.5 space-y-2">
+        <div class="flex items-center justify-between gap-2">
+          <span class="text-xs font-extrabold text-violet-900">✨ AI下書き・続き執筆（ざっくり要望から本文を作成／追記）</span>
+          <span id="ai-mode-badge" class="text-[10px] font-bold px-2 py-0.5 rounded-full bg-white text-violet-700 border border-violet-200">内蔵テンプレート</span>
+        </div>
+        <div class="flex flex-col sm:flex-row gap-2">
+          <input id="ai-prompt" type="text" placeholder="例：雨の駅で二人が再会し、言葉少なに傘を差し出すシーン / 緊迫した戦闘の始まり" class="flex-1 px-3 py-2 rounded-xl border border-violet-200 bg-white text-xs sm:text-sm" />
+          <button id="ai-write-btn" class="px-4 py-2 rounded-xl bg-violet-600 hover:bg-violet-700 text-white text-xs font-bold whitespace-nowrap">本文に追記</button>
+        </div>
+      </div>
+
+      <!-- Editor Card -->
+      <div class="card bg-white border border-slate-200 rounded-2xl overflow-hidden shadow-xs">
+        <div class="p-3.5 border-b border-slate-100 flex flex-wrap items-center justify-between gap-2">
+          <div class="flex items-center gap-1.5 flex-1 min-w-[220px]">
+            <button id="prev-ep-btn" type="button" aria-label="前の話へ移動" class="no-print px-2 py-1.5 rounded-xl bg-slate-100 sub-panel border border-slate-200 text-xs font-bold hover:opacity-80 shrink-0" title="前の話へ移動">←</button>
+            <input id="ep-title-input" type="text" placeholder="話タイトル" class="flex-1 min-w-0 font-bold text-sm px-2.5 py-1.5 rounded-xl border border-slate-200 bg-slate-50" />
+            <button id="next-ep-btn" type="button" aria-label="次の話へ移動" class="no-print px-2 py-1.5 rounded-xl bg-slate-100 sub-panel border border-slate-200 text-xs font-bold hover:opacity-80 shrink-0" title="次の話へ移動">→</button>
+            <span id="total-proj-chars" class="hidden sm:inline-block px-2 py-1 rounded-full bg-indigo-50 border border-indigo-200 text-indigo-700 text-[10px] font-bold whitespace-nowrap tabular-nums" title="選択中プロジェクトの全話合計文字数">計 0字</span>
+            <span id="save-status" class="text-[11px] font-semibold text-emerald-600 whitespace-nowrap">● 保存済み</span>
+          </div>
+          <div class="flex flex-wrap items-center gap-1.5 text-xs">
+            <div class="flex bg-slate-100 sub-panel p-0.5 rounded-xl font-bold">
+              <button data-view="edit" class="view-btn px-2.5 py-1 rounded-lg bg-emerald-600 text-white">横書き編集</button>
+              <button data-view="vertical" class="view-btn px-2.5 py-1 rounded-lg opacity-70">縦書き原稿</button>
+              <button data-view="dict" class="view-btn px-2.5 py-1 rounded-lg opacity-70">辞書確認</button>
+            </div>
+            <button id="undo-btn" aria-label="元に戻す" class="px-2 py-1.5 rounded-xl bg-slate-100 sub-panel font-bold hover:opacity-80 disabled:opacity-40" title="元に戻す (最大50件)" disabled>↩ 戻す</button>
+            <button id="redo-btn" aria-label="やり直す" class="px-2 py-1.5 rounded-xl bg-slate-100 sub-panel font-bold hover:opacity-80 disabled:opacity-40" title="やり直す" disabled>↪ やり直す</button>
+            <button id="indent-btn" aria-label="行頭を一字下げ" class="px-2.5 py-1.5 rounded-xl bg-slate-100 sub-panel font-bold hover:opacity-80" title="セリフ以外の行頭に全角スペースを一字下げします">一字下げ</button>
+            <button id="punct-btn" aria-label="約物を自動整形" class="px-2.5 py-1.5 rounded-xl bg-slate-100 sub-panel font-bold hover:opacity-80" title="...や・・・を……に、--を──に自動整形します">約物整形</button>
+            <button id="find-toggle-btn" type="button" aria-label="本文検索と置換を開く" class="no-print px-2.5 py-1.5 rounded-xl bg-slate-100 sub-panel font-bold hover:opacity-80" title="本文の検索・一括置換">検索/置換</button>
+            <button id="copy-btn" aria-label="本文をコピー" class="px-2.5 py-1.5 rounded-xl bg-slate-100 sub-panel font-bold hover:opacity-80">コピー</button>
+            <button id="print-pdf-btn" aria-label="縦書きPDF印刷" class="px-2.5 py-1.5 rounded-xl bg-emerald-600 text-white font-bold hover:bg-emerald-700" title="縦書きプレビューをPDF保存／印刷します">PDF印刷</button>
+            <button id="export-ep-btn" aria-label="TXTファイル保存" class="px-2.5 py-1.5 rounded-xl bg-slate-800 text-white font-bold hover:bg-slate-900">TXT保存</button>
+          </div>
+        </div>
+
+        <!-- Synopsis Accordion -->
+        <div class="px-3.5 py-2 bg-slate-50 sub-panel border-b border-slate-100 text-xs flex flex-col sm:flex-row sm:items-center gap-2">
+          <span class="font-bold opacity-70 shrink-0">あらすじ：</span>
+          <input id="ep-synopsis-input" type="text" placeholder="この話の概要・メモ（SSMのプロットと同期）" class="flex-1 bg-transparent border-b border-dashed border-slate-300 focus:outline-none py-0.5 text-xs" />
+        </div>
+
+        <!-- Stats Strip -->
+        <div class="px-3.5 py-2.5 border-b border-slate-100 grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-2 text-center">
+          <div class="p-2 rounded-xl bg-slate-50 sub-panel"><div class="text-[10px] opacity-60">総文字数</div><div id="st-total" class="text-sm font-extrabold text-emerald-700">0</div></div>
+          <div class="p-2 rounded-xl bg-slate-50 sub-panel"><div class="text-[10px] opacity-60">空白・改行除</div><div id="st-nospace" class="text-sm font-extrabold">0</div></div>
+          <div class="p-2 rounded-xl bg-slate-50 sub-panel"><div class="text-[10px] opacity-60">400字原稿換算</div><div id="st-pages" class="text-sm font-extrabold">0.0枚</div></div>
+          <div class="p-2 rounded-xl bg-slate-50 sub-panel"><div class="text-[10px] opacity-60">読了目安</div><div id="st-time" class="text-sm font-extrabold">1分未満</div></div>
+          <div class="p-2 rounded-xl bg-slate-50 sub-panel"><div class="text-[10px] opacity-60">段落・行数</div><div id="st-lines" class="text-sm font-extrabold">0</div></div>
+          <div class="p-2 rounded-xl bg-slate-50 sub-panel"><div class="text-[10px] opacity-60">セリフ比率</div><div id="st-dialog" class="text-sm font-extrabold">0%</div></div>
+        </div>
+
+        <!-- Goal Progress -->
+        <div class="px-3.5 py-2 border-b border-slate-100 flex items-center gap-3 text-xs">
+          <label class="font-bold opacity-70 whitespace-nowrap">目標文字数：</label>
+          <input id="goal-input" type="number" min="100" step="100" value="3000" class="w-24 px-2 py-1 rounded-lg border border-slate-200 text-xs font-bold" />
+          <div class="flex-1 h-2.5 bg-slate-100 sub-panel rounded-full overflow-hidden">
+            <div id="goal-bar" class="h-full bg-gradient-to-r from-emerald-500 to-teal-500 transition-all" style="width:0%"></div>
+          </div>
+          <span id="goal-pct" class="font-bold text-emerald-700 w-12 text-right">0%</span>
+        </div>
+
+        <!-- Find & Replace Bar -->
+        <div id="find-replace-bar" class="no-print hidden px-3.5 py-2 bg-amber-50/70 border-b border-amber-200 flex flex-wrap items-center gap-2 text-xs">
+          <input id="find-input" type="text" placeholder="検索語（例：主人公の名前・表現）" class="flex-1 min-w-[140px] px-2.5 py-1.5 rounded-lg border border-amber-200 bg-white text-xs" />
+          <input id="replace-input" type="text" placeholder="置換後テキスト" class="flex-1 min-w-[140px] px-2.5 py-1.5 rounded-lg border border-amber-200 bg-white text-xs" />
+          <span id="find-count" class="text-[11px] font-bold text-amber-800 whitespace-nowrap tabular-nums">0件</span>
+          <button id="find-next-btn" type="button" class="px-2.5 py-1.5 rounded-lg bg-white border border-amber-300 font-bold hover:bg-amber-100">次を検索</button>
+          <button id="replace-all-btn" type="button" class="px-2.5 py-1.5 rounded-lg bg-amber-600 text-white font-bold hover:bg-amber-700">すべて置換</button>
+          <button id="find-close-btn" type="button" aria-label="検索バーを閉じる" class="px-2 py-1 rounded-lg opacity-70 hover:opacity-100 font-bold">✕</button>
+        </div>
+
+        <!-- Shared One-Tap Insertion Bar (works in both horizontal & vertical editing!) -->
+        <div id="shared-ins-bar" class="no-print px-4 py-2 border-b border-slate-100 bg-slate-50/70 sub-panel flex flex-wrap items-center gap-1.5 text-xs">
+          <span class="text-[11px] font-bold opacity-60 mr-1">ワンタップ挿入（縦・横共通）：</span>
+          <button type="button" data-ins="「|」" aria-label="かぎ括弧を挿入" class="ins-btn px-2.5 py-1 rounded-lg bg-white sub-panel border border-slate-200 font-bold hover:opacity-80">「」</button>
+          <button type="button" data-ins="『|』" aria-label="二重かぎ括弧を挿入" class="ins-btn px-2.5 py-1 rounded-lg bg-white sub-panel border border-slate-200 font-bold hover:opacity-80">『』</button>
+          <button type="button" data-ins="……" aria-label="三点リーダーを挿入" class="ins-btn px-2.5 py-1 rounded-lg bg-white sub-panel border border-slate-200 font-bold hover:opacity-80">……</button>
+          <button type="button" data-ins="──" aria-label="ダッシュを挿入" class="ins-btn px-2.5 py-1 rounded-lg bg-white sub-panel border border-slate-200 font-bold hover:opacity-80">──</button>
+          <button type="button" data-ins="《《|》》" aria-label="傍点記法を挿入" class="ins-btn px-2.5 py-1 rounded-lg bg-amber-50 border border-amber-200 text-amber-900 font-bold hover:opacity-80">《《傍点》》</button>
+          <button type="button" data-ins="｜|《るび》" aria-label="ルビ記法を挿入" class="ins-btn px-2.5 py-1 rounded-lg bg-emerald-50 border border-emerald-200 text-emerald-800 font-bold hover:opacity-80">｜ルビ《》</button>
+          <button type="button" data-ins="（|）" aria-label="丸括弧を挿入" class="ins-btn px-2.5 py-1 rounded-lg bg-white sub-panel border border-slate-200 font-bold hover:opacity-80">（）</button>
+          <button type="button" data-ins="　" aria-label="全角スペースを挿入" class="ins-btn px-2.5 py-1 rounded-lg bg-white sub-panel border border-slate-200 font-bold hover:opacity-80">全角空白</button>
+        </div>
+
+        <!-- View: Edit -->
+        <div id="view-edit" class="p-4">
+          <textarea id="editor-textarea" rows="18" placeholder="ここに本文を書いてください。改行や全角スペースも含めて自動でSSMへ保存されます。" class="w-full min-h-[460px] p-4 rounded-xl border border-slate-200 font-serif-jp text-[15px] leading-8 focus:outline-none focus:ring-2 focus:ring-emerald-400 resize-y"></textarea>
+        </div>
+
+        <!-- View: Vertical Manuscript Edit & Preview -->
+        <div id="view-vertical" class="p-4 hidden space-y-2">
+          <div class="no-print flex flex-wrap items-center justify-between gap-2">
+            <p class="text-[11px] opacity-65">縦書きではルビが文字の<strong>右横</strong>に表示されます。上のワンタップ挿入バーもそのまま使えます。</p>
+            <div class="flex bg-slate-100 sub-panel p-0.5 rounded-xl text-[11px] font-bold">
+              <button id="vert-mode-preview" type="button" aria-label="縦書きプレビューを表示" class="px-2.5 py-1 rounded-lg bg-emerald-600 text-white">ルビ・傍点プレビュー</button>
+              <button id="vert-mode-edit" type="button" aria-label="縦書き編集を表示" class="px-2.5 py-1 rounded-lg opacity-70">縦書きで直接編集</button>
+            </div>
+          </div>
+          <div id="vertical-preview-wrap" class="border-2 border-emerald-500/40 rounded-xl bg-amber-50/30 overflow-hidden">
+            <div id="vertical-preview" class="genko-vertical text-[15px] w-full"></div>
+          </div>
+          <div id="vertical-editor-wrap" class="hidden border-2 border-emerald-500/50 rounded-xl bg-amber-50/20 overflow-hidden">
+            <textarea id="vertical-editor-textarea" placeholder="縦書きで直接編集できます（横書き編集とリアルタイム同期・自動保存）" class="genko-vertical-ta text-[15px] focus:outline-none focus:ring-2 focus:ring-emerald-400 resize-none"></textarea>
+          </div>
+        </div>
+
+        <!-- View: Dict Highlight -->
+        <div id="view-dict" class="p-4 hidden space-y-3">
+          <p class="text-xs opacity-70">主サイトSSMの「ユーザー辞書」登録語をハイライトします（横書きモードではルビが文字の<strong>上</strong>、傍点も反映されます）。</p>
+          <div id="dict-summary" class="flex flex-wrap gap-1.5 text-[11px]"></div>
+          <div id="dict-preview" class="p-4 rounded-xl border border-slate-200 bg-slate-50 sub-panel font-serif-jp text-[15px] leading-8 whitespace-pre-wrap min-h-[300px]"></div>
+        </div>
+      </div>
+
+      <!-- Quick Characters Reference -->
+      <div class="card bg-white border border-slate-200 rounded-2xl p-4">
+        <div class="flex items-center justify-between mb-2">
+          <h2 class="text-xs font-extrabold">SSM登録キャラ早見（クリックで名前を本文へ挿入）</h2>
+          <a href="./ssm.html" class="text-[11px] font-bold text-indigo-600 hover:underline">主サイトで編集 →</a>
+        </div>
+        <div id="char-chips" class="flex flex-wrap gap-1.5 text-xs"></div>
+      </div>
+    </main>
+  </div>
+
+  <!-- Modal -->
+  <div id="modal-bg" class="fixed inset-0 bg-slate-900/50 backdrop-blur-xs z-50 hidden items-center justify-center p-4">
+    <div class="card bg-white rounded-2xl shadow-2xl border border-slate-200 w-full max-w-md overflow-hidden">
+      <div class="px-5 py-3.5 border-b border-slate-100 flex items-center justify-between">
+        <h3 id="modal-title" class="font-bold text-sm"></h3>
+        <button id="modal-close" class="p-1 rounded-lg hover:bg-slate-100">✕</button>
+      </div>
+      <div id="modal-body" class="p-5 space-y-3"></div>
+    </div>
+  </div>
+
+  <script>
+  const SSM_KEY = 'ssm_creator_studio_v3';
+  const AI_KEY = 'ssm_ai_config_v1';
+  let ssmData = { activeProjectId: null, darkMode: false, projects: [] };
+  let activeEpRef = null; // { kind: 'part'|'standaloneCh'|'standaloneEp', partIdx, chIdx, epIdx }
+  let activeView = 'edit';
+  let saveTimer = null;
+
+  const esc = s => String(s ?? '').replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;');
+  const toast = (msg) => {
+    const el = document.createElement('div');
+    el.className = 'bg-slate-900 text-white text-xs font-semibold px-4 py-2.5 rounded-xl shadow-lg';
+    el.textContent = msg;
+    document.getElementById('toast').appendChild(el);
+    setTimeout(() => el.remove(), 2600);
+  };
+
+  function ensurePlot(p) {
+    if (!p.plot) p.plot = {};
+    if (!Array.isArray(p.plot.parts)) p.plot.parts = [];
+    if (!Array.isArray(p.plot.standaloneChapters)) p.plot.standaloneChapters = [];
+    if (!Array.isArray(p.plot.standaloneEpisodes)) p.plot.standaloneEpisodes = [];
+    if (!p.plot.parts.length && !p.plot.standaloneChapters.length && !p.plot.standaloneEpisodes.length) {
+      p.plot.parts.push({
+        id: 'part_' + Date.now(), title: '第一部', timeWhen: '', stage: '', synopsis: '',
+        chapters: [{ id: 'ch_' + Date.now(), title: '第一章', timeWhen: '', stage: '', synopsis: '',
+          episodes: [{ id: 'ep_' + Date.now(), num: 1, title: '第1話 プロローグ', timeWhen: '', stage: '', synopsis: '', body: '', freeMemo: '' }]
+        }]
+      });
+    }
+  }
+
+  function loadSSM() {
+    try {
+      const raw = localStorage.getItem(SSM_KEY);
+      if (raw) ssmData = JSON.parse(raw);
+    } catch (e) {}
+    if (!Array.isArray(ssmData.projects) || !ssmData.projects.length) {
+      ssmData.projects = [{ id: 'proj_sub_' + Date.now(), name: 'SSM連携プロジェクト', characters: [], org: { nodes: [], links: [], history: [], roster: [] }, plot: { overalls: [], parts: [], standaloneChapters: [], standaloneEpisodes: [] }, userDict: [] }];
+      ssmData.activeProjectId = ssmData.projects[0].id;
+      saveSSM();
+    }
+    if (!ssmData.activeProjectId) ssmData.activeProjectId = ssmData.projects[0].id;
+    ensurePlot(getProject());
+    document.body.classList.toggle('dark-mode', !!ssmData.darkMode);
+    renderProjSelect();
+    updateAiBadge();
+    pickDefaultEp();
+    renderTree();
+    renderChars();
+    loadActiveEpIntoEditor();
+  }
+
+  const getProject = () => ssmData.projects.find(p => p.id === ssmData.activeProjectId) || ssmData.projects[0];
+  const saveSSM = () => localStorage.setItem(SSM_KEY, JSON.stringify(ssmData));
+  const getAiConfig = () => { try { return JSON.parse(localStorage.getItem(AI_KEY) || '{}'); } catch { return {}; } };
+  function updateAiBadge() {
+    const cfg = getAiConfig();
+    const el = document.getElementById('ai-mode-badge');
+    if (!el) return;
+    if (cfg.aiMode === 'proxy' && cfg.proxyUrl) el.textContent = '運営AIプロキシ連携中';
+    else if (cfg.apiKey) el.textContent = `Gemini API連携中 (${cfg.model || 'gemini-2.0-flash'})`;
+    else el.textContent = '内蔵下書きエンジン';
+  }
+
+  async function callGemini(promptText) {
+    const cfg = getAiConfig();
+    if (cfg.aiMode === 'proxy' && cfg.proxyUrl) {
+      const pres = await fetch(cfg.proxyUrl, {
+        method: 'POST', headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ prompt: promptText, model: cfg.model || 'gemini-2.0-flash', source: 'manuscript-editor' })
+      });
+      if (!pres.ok) throw new Error('Proxy HTTP ' + pres.status);
+      const pdata = await pres.json();
+      return pdata?.text || pdata?.candidates?.[0]?.content?.parts?.[0]?.text || '';
+    }
+    if (!cfg.apiKey) return null;
+    const model = cfg.model || 'gemini-2.0-flash';
+    const res = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(model)}:generateContent?key=${encodeURIComponent(cfg.apiKey)}`, {
+      method: 'POST', headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ contents: [{ parts: [{ text: promptText }] }] })
+    });
+    if (!res.ok) throw new Error('HTTP ' + res.status);
+    const data = await res.json();
+    return data?.candidates?.[0]?.content?.parts?.[0]?.text || '';
+  }
+
+  function renderProjSelect() {
+    const sel = document.getElementById('proj-select');
+    sel.innerHTML = ssmData.projects.map(p => `<option value="${esc(p.id)}" ${p.id === ssmData.activeProjectId ? 'selected' : ''}>${esc(p.name)}</option>`).join('');
+  }
+
+  function getEpByRef(ref) {
+    if (!ref) return null;
+    const p = getProject(); ensurePlot(p);
+    if (ref.kind === 'part') return p.plot.parts[ref.partIdx]?.chapters?.[ref.chIdx]?.episodes?.[ref.epIdx] || null;
+    if (ref.kind === 'standaloneCh') return p.plot.standaloneChapters[ref.chIdx]?.episodes?.[ref.epIdx] || null;
+    if (ref.kind === 'standaloneEp') return p.plot.standaloneEpisodes[ref.epIdx] || null;
+    return null;
+  }
+
+  function allEpisodes(p) {
+    ensurePlot(p);
+    const list = [];
+    p.plot.parts.forEach((pt, pi) => (pt.chapters || []).forEach((ch, ci) => (ch.episodes || []).forEach((ep, ei) => list.push({ ref: { kind: 'part', partIdx: pi, chIdx: ci, epIdx: ei }, label: `${pt.title} / ${ch.title} / ${ep.title}`, ep }))));
+    p.plot.standaloneChapters.forEach((ch, ci) => (ch.episodes || []).forEach((ep, ei) => list.push({ ref: { kind: 'standaloneCh', chIdx: ci, epIdx: ei }, label: `${ch.title} / ${ep.title}`, ep })));
+    p.plot.standaloneEpisodes.forEach((ep, ei) => list.push({ ref: { kind: 'standaloneEp', epIdx: ei }, label: ep.title, ep }));
+    return list;
+  }
+
+  function pickDefaultEp() {
+    const list = allEpisodes(getProject());
+    activeEpRef = list.length ? list[0].ref : null;
+  }
+
+  const refEq = (a, b) => a && b && a.kind === b.kind && a.partIdx === b.partIdx && a.chIdx === b.chIdx && a.epIdx === b.epIdx;
+  const countPlain = txt => (txt || '').replace(/\r?\n/g, '').length;
+
+  function renderTree() {
+    const p = getProject(); ensurePlot(p);
+    let totalAll = 0;
+    const epBtn = (ref, ep) => {
+      const len = countPlain(ep.body || ''); totalAll += len;
+      const act = refEq(activeEpRef, ref);
+      return `<button data-ref='${JSON.stringify(ref)}' class="ep-item w-full text-left px-2.5 py-1.5 rounded-lg flex items-center justify-between gap-2 transition ${act ? 'bg-emerald-600 text-white font-bold' : 'hover:bg-slate-100 dark:hover:bg-slate-800'}">
+        <span class="truncate">${esc(ep.title || '無題の話')}</span>
+        <span class="text-[10px] shrink-0 ${act ? 'text-emerald-100' : 'opacity-60'}">${len}字</span>
+      </button>`;
+    };
+    let html = '';
+    p.plot.parts.forEach((pt, pi) => {
+      html += `<div class="rounded-xl border border-slate-200 dark:border-slate-700 overflow-hidden">
+        <div class="px-2.5 py-1.5 bg-slate-100 sub-panel font-extrabold flex items-center justify-between gap-1">
+          <span class="truncate">${esc(pt.title || '無題の部')}</span>
+          <button data-add-ch="${pi}" class="text-[10px] px-1.5 py-0.5 rounded bg-white border border-slate-200 text-slate-700 hover:bg-emerald-50">＋章</button>
+        </div>
+        <div class="p-1.5 space-y-1.5">`;
+      (pt.chapters || []).forEach((ch, ci) => {
+        html += `<div class="pl-1.5 border-l-2 border-emerald-400/50 space-y-0.5">
+          <div class="flex items-center justify-between px-1 text-[11px] font-bold opacity-80">
+            <span class="truncate">${esc(ch.title || '無題の章')}</span>
+            <button data-add-ep-ch="${pi},${ci}" class="text-[10px] text-emerald-700 hover:underline shrink-0">＋話</button>
+          </div>
+          ${(ch.episodes || []).map((ep, ei) => epBtn({ kind: 'part', partIdx: pi, chIdx: ci, epIdx: ei }, ep)).join('')}
+        </div>`;
+      });
+      html += `</div></div>`;
+    });
+    if (p.plot.standaloneChapters.length) {
+      html += `<div class="text-[10px] font-bold opacity-60 px-1 pt-1">未所属の章</div>`;
+      p.plot.standaloneChapters.forEach((ch, ci) => {
+        html += `<div class="rounded-xl border border-slate-200 p-1.5 space-y-0.5">
+          <div class="flex items-center justify-between px-1 text-[11px] font-bold"><span>${esc(ch.title)}</span><button data-add-ep-sch="${ci}" class="text-[10px] text-emerald-700">＋話</button></div>
+          ${(ch.episodes || []).map((ep, ei) => epBtn({ kind: 'standaloneCh', chIdx: ci, epIdx: ei }, ep)).join('')}
+        </div>`;
+      });
+    }
+    if (p.plot.standaloneEpisodes.length) {
+      html += `<div class="text-[10px] font-bold opacity-60 px-1 pt-1">未所属の話</div><div class="space-y-0.5">`;
+      p.plot.standaloneEpisodes.forEach((ep, ei) => { html += epBtn({ kind: 'standaloneEp', epIdx: ei }, ep); });
+      html += `</div>`;
+    }
+    const tree = document.getElementById('tree-list');
+    tree.innerHTML = html || '<p class="opacity-50 p-2">「＋部」または「＋話」で追加してください。</p>';
+    document.getElementById('project-total-chars').textContent = `総計: ${totalAll.toLocaleString()}字`;
+
+    tree.querySelectorAll('.ep-item').forEach(b => b.onclick = () => {
+      activeEpRef = JSON.parse(b.dataset.ref);
+      renderTree(); loadActiveEpIntoEditor();
+    });
+    tree.querySelectorAll('[data-add-ch]').forEach(b => b.onclick = () => {
+      const pi = Number(b.dataset.addCh);
+      const pt = getProject().plot.parts[pi];
+      pt.chapters = pt.chapters || [];
+      pt.chapters.push({ id: 'ch_' + Date.now(), title: `第${pt.chapters.length + 1}章`, timeWhen: '', stage: '', synopsis: '', episodes: [] });
+      saveSSM(); renderTree(); toast('章を追加しました');
+    });
+    tree.querySelectorAll('[data-add-ep-ch]').forEach(b => b.onclick = () => {
+      const [pi, ci] = b.dataset.addEpCh.split(',').map(Number);
+      const ch = getProject().plot.parts[pi].chapters[ci];
+      ch.episodes = ch.episodes || [];
+      const ei = ch.episodes.length;
+      ch.episodes.push({ id: 'ep_' + Date.now(), num: ei + 1, title: `第${ei + 1}話`, timeWhen: '', stage: '', synopsis: '', body: '', freeMemo: '' });
+      activeEpRef = { kind: 'part', partIdx: pi, chIdx: ci, epIdx: ei };
+      saveSSM(); renderTree(); loadActiveEpIntoEditor(); toast('話を追加しました');
+    });
+    tree.querySelectorAll('[data-add-ep-sch]').forEach(b => b.onclick = () => {
+      const ci = Number(b.dataset.addEpSch);
+      const ch = getProject().plot.standaloneChapters[ci];
+      ch.episodes = ch.episodes || [];
+      const ei = ch.episodes.length;
+      ch.episodes.push({ id: 'ep_' + Date.now(), num: ei + 1, title: `第${ei + 1}話`, timeWhen: '', stage: '', synopsis: '', body: '', freeMemo: '' });
+      activeEpRef = { kind: 'standaloneCh', chIdx: ci, epIdx: ei };
+      saveSSM(); renderTree(); loadActiveEpIntoEditor();
+    });
+  }
+
+  function renderChars() {
+    const chars = getProject().characters || [];
+    const el = document.getElementById('char-chips');
+    el.innerHTML = chars.length ? chars.map(c => `<button data-insert="${esc(c.name)}" class="px-2.5 py-1 rounded-full bg-indigo-50 border border-indigo-200 text-indigo-800 font-bold hover:bg-indigo-100">${esc(c.name)}</button>`).join('') : '<span class="opacity-50 text-xs">まだ主サイトにキャラが登録されていません。</span>';
+    el.querySelectorAll('[data-insert]').forEach(b => b.onclick = () => {
+      const ta = document.getElementById('editor-textarea');
+      const s = ta.selectionStart, e = ta.selectionEnd;
+      ta.value = ta.value.slice(0, s) + b.dataset.insert + ta.value.slice(e);
+      ta.focus(); ta.selectionStart = ta.selectionEnd = s + b.dataset.insert.length;
+      onEditorChange();
+    });
+  }
+
+  function loadActiveEpIntoEditor() {
+    const ep = getEpByRef(activeEpRef);
+    const titleEl = document.getElementById('ep-title-input');
+    const synEl = document.getElementById('ep-synopsis-input');
+    const ta = document.getElementById('editor-textarea');
+    if (!ep) {
+      titleEl.value = ''; synEl.value = ''; ta.value = '';
+      updateStats(''); renderPreview(); return;
+    }
+    titleEl.value = ep.title || '';
+    synEl.value = ep.synopsis || '';
+    ta.value = ep.body || '';
+    updateStats(ta.value);
+    renderPreview();
+  }
+
+  function updateStats(text) {
+    const total = (text || '').replace(/\r?\n/g, '').length;
+    const nospace = (text || '').replace(/\s/g, '').length;
+    const lines = (text || '').split(/\r?\n/).filter(l => l.trim().length > 0).length;
+    // 400-char manuscript estimate (20x20 grid line wrap simulation)
+    let cells = 0;
+    (text || '').split(/\r?\n/).forEach(line => { cells += line.length === 0 ? 0 : Math.ceil(line.length / 20) * 20; });
+    const pages = (cells / 400).toFixed(1);
+    const mins = Math.max(1, Math.ceil(nospace / 500));
+    const dialogMatches = (text || '').match(/「[^」]*」/g) || [];
+    const dialogLen = dialogMatches.reduce((a, b) => a + b.length, 0);
+    const dialogPct = nospace > 0 ? Math.round((dialogLen / nospace) * 100) : 0;
+
+    document.getElementById('st-total').textContent = total.toLocaleString();
+    document.getElementById('st-nospace').textContent = nospace.toLocaleString();
+    document.getElementById('st-pages').textContent = `${pages}枚`;
+    document.getElementById('st-time').textContent = nospace === 0 ? '0分' : `約${mins}分`;
+    document.getElementById('st-lines').textContent = lines.toLocaleString();
+    document.getElementById('st-dialog').textContent = `${dialogPct}%`;
+
+    const goal = Math.max(100, Number(document.getElementById('goal-input').value) || 3000);
+    const pct = Math.min(100, Math.round((total / goal) * 100));
+    document.getElementById('goal-bar').style.width = `${pct}%`;
+    document.getElementById('goal-pct').textContent = `${pct}%`;
+  }
+
+  function renderPreview() {
+    const text = document.getElementById('editor-textarea').value || '';
+    const vpEl = document.getElementById('vertical-preview');
+    if (!text) {
+      vpEl.textContent = '（ここに縦書き原稿プレビューが表示されます）';
+    } else {
+      let vpHtml = esc(text);
+      // 傍点 《《語句》》
+      vpHtml = vpHtml.replace(/《《([^》]+)》》/g, '<span class="bouten">$1</span>');
+      // ルビ ｜親文字《るび》 または 漢字《るび》
+      vpHtml = vpHtml.replace(/[｜|]([^《\n]+)《([^》\n]+)》/g, '<ruby>$1<rt>$2</rt></ruby>');
+      vpHtml = vpHtml.replace(/([一-龯々]+)《([^》\n]+)》/g, '<ruby>$1<rt>$2</rt></ruby>');
+      // 縦中横（2桁の半角数字・!?・!!・??）
+      vpHtml = vpHtml.replace(/(?<![0-9])([0-9]{2})(?![0-9])/g, '<span class="tcy">$1</span>');
+      vpHtml = vpHtml.replace(/([!?！？]{2})/g, '<span class="tcy">$1</span>');
+      vpEl.innerHTML = vpHtml;
+    }
+    const dict = (getProject().userDict || []).filter(d => d.word && d.word.trim());
+    let html = esc(text || '（本文がまだありません）');
+    const hits = [];
+    dict.sort((a, b) => b.word.length - a.word.length).forEach(d => {
+      const w = d.word.trim();
+      const re = new RegExp(w.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'), 'g');
+      const m = text.match(re);
+      if (m && m.length) {
+        hits.push({ word: w, count: m.length, desc: d.desc || d.cat || '' });
+        html = html.replace(new RegExp(esc(w).replace(/[.*+?^${}()|[\]\\]/g, '\\$&'), 'g'), `<span class="dict-mark" title="${esc(d.desc || '')}">${esc(w)}</span>`);
+      }
+    });
+    html = html.replace(/《《([^》]+)》》/g, '<span class="bouten">$1</span>');
+    html = html.replace(/[｜|]([^《\n]+)《([^》\n]+)》/g, '<ruby>$1<rt>$2</rt></ruby>');
+    html = html.replace(/([一-龯々]+)《([^》\n]+)》/g, '<ruby>$1<rt>$2</rt></ruby>');
+    document.getElementById('dict-preview').innerHTML = html;
+    document.getElementById('dict-summary').innerHTML = hits.length
+      ? hits.map(h => `<span class="px-2 py-0.5 rounded-full bg-amber-100 text-amber-900 font-bold">${esc(h.word)} ×${h.count}</span>`).join('')
+      : '<span class="opacity-60">辞書登録語の出現はありません。</span>';
+  }
+
+  function onEditorChange() {
+    const ep = getEpByRef(activeEpRef);
+    const text = document.getElementById('editor-textarea').value;
+    updateStats(text);
+    if (activeView === 'vertical' && vtaEl) vtaEl.value = htaEl.value;
+    if (activeView !== 'edit') renderPreview();
+    if (!ep) return;
+    ep.body = text;
+    ep.title = document.getElementById('ep-title-input').value;
+    ep.synopsis = document.getElementById('ep-synopsis-input').value;
+    document.getElementById('save-status').textContent = '● 保存中...';
+    clearTimeout(saveTimer);
+    saveTimer = setTimeout(() => {
+      saveSSM(); renderTree();
+      document.getElementById('save-status').textContent = '● 保存済み';
+    }, 300);
+  }
+
+  function downloadTxt(filename, content) {
+    const blob = new Blob([content], { type: 'text/plain;charset=utf-8' });
+    const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = filename; a.click();
+    setTimeout(() => URL.revokeObjectURL(a.href), 1000);
+  }
+
+  // Undo / Redo 履歴（最大50件）
+  const undoStack = [];
+  const redoStack = [];
+  let lastSnapshot = '';
+  let snapTimer = null;
+  let isApplyingHistory = false;
+  function updateHistoryBtns() {
+    const ub = document.getElementById('undo-btn');
+    const rb = document.getElementById('redo-btn');
+    if (ub) ub.disabled = undoStack.length === 0;
+    if (rb) rb.disabled = redoStack.length === 0;
+  }
+  function pushHistory(val) {
+    if (val === lastSnapshot) return;
+    undoStack.push(lastSnapshot);
+    if (undoStack.length > 50) undoStack.shift();
+    redoStack.length = 0;
+    lastSnapshot = val;
+    updateHistoryBtns();
+  }
+  document.getElementById('editor-textarea').addEventListener('input', (e) => {
+    if (!isApplyingHistory) {
+      clearTimeout(snapTimer);
+      const val = e.target.value;
+      snapTimer = setTimeout(() => pushHistory(val), 450);
+    }
+    onEditorChange();
+  });
+  document.getElementById('undo-btn').onclick = () => {
+    if (!undoStack.length) return;
+    const ta = document.getElementById('editor-textarea');
+    redoStack.push(ta.value);
+    const prev = undoStack.pop();
+    isApplyingHistory = true;
+    ta.value = prev;
+    lastSnapshot = prev;
+    onEditorChange();
+    isApplyingHistory = false;
+    updateHistoryBtns();
+    toast('直前の状態に戻しました');
+  };
+  document.getElementById('redo-btn').onclick = () => {
+    if (!redoStack.length) return;
+    const ta = document.getElementById('editor-textarea');
+    undoStack.push(ta.value);
+    const next = redoStack.pop();
+    isApplyingHistory = true;
+    ta.value = next;
+    lastSnapshot = next;
+    onEditorChange();
+    isApplyingHistory = false;
+    updateHistoryBtns();
+    toast('操作をやり直しました');
+  };
+  let vertMode = 'preview';
+  function getActiveTextarea() {
+    const vta = document.getElementById('vertical-editor-textarea');
+    if (activeView === 'vertical' && vertMode === 'edit' && vta) return vta;
+    return document.getElementById('editor-textarea');
+  }
+  const vtaEl = document.getElementById('vertical-editor-textarea');
+  const htaEl = document.getElementById('editor-textarea');
+  if (vtaEl && htaEl) {
+    vtaEl.addEventListener('input', () => {
+      htaEl.value = vtaEl.value;
+      if (!isApplyingHistory) {
+        clearTimeout(snapTimer);
+        const val = vtaEl.value;
+        snapTimer = setTimeout(() => pushHistory(val), 450);
+      }
+      onEditorChange();
+    });
+    const setVertMode = (mode) => {
+      vertMode = mode;
+      const pvBtn = document.getElementById('vert-mode-preview');
+      const edBtn = document.getElementById('vert-mode-edit');
+      const pvW = document.getElementById('vertical-preview-wrap');
+      const edW = document.getElementById('vertical-editor-wrap');
+      if (mode === 'edit') {
+        vtaEl.value = htaEl.value;
+        pvW.classList.add('hidden'); edW.classList.remove('hidden');
+        edBtn.className = 'px-2.5 py-1 rounded-lg bg-emerald-600 text-white';
+        pvBtn.className = 'px-2.5 py-1 rounded-lg opacity-70';
+        vtaEl.focus();
+      } else {
+        renderPreview();
+        edW.classList.add('hidden'); pvW.classList.remove('hidden');
+        pvBtn.className = 'px-2.5 py-1 rounded-lg bg-emerald-600 text-white';
+        edBtn.className = 'px-2.5 py-1 rounded-lg opacity-70';
+      }
+    };
+    const pvBtn = document.getElementById('vert-mode-preview');
+    const edBtn = document.getElementById('vert-mode-edit');
+    if (pvBtn) pvBtn.onclick = () => setVertMode('preview');
+    if (edBtn) edBtn.onclick = () => setVertMode('edit');
+  }
+  document.querySelectorAll('.ins-btn').forEach(btn => {
+    btn.onclick = () => {
+      const ta = getActiveTextarea();
+      const tpl = btn.dataset.ins || '';
+      const start = ta.selectionStart ?? ta.value.length;
+      const end = ta.selectionEnd ?? ta.value.length;
+      const sel = ta.value.slice(start, end);
+      pushHistory(ta.value);
+      let insertText = tpl;
+      let cursorOffset = tpl.length;
+      if (tpl.includes('|')) {
+        const [before, after] = tpl.split('|');
+        insertText = before + sel + after;
+        cursorOffset = before.length + sel.length;
+      }
+      ta.value = ta.value.slice(0, start) + insertText + ta.value.slice(end);
+      ta.focus();
+      ta.setSelectionRange(start + cursorOffset, start + cursorOffset);
+      if (ta.id === 'vertical-editor-textarea' && htaEl) htaEl.value = ta.value;
+      if (ta.id === 'editor-textarea' && vtaEl) vtaEl.value = ta.value;
+      lastSnapshot = ta.value;
+      onEditorChange();
+      if (activeView === 'vertical' && vertMode === 'preview') renderPreview();
+    };
+  });
+  document.getElementById('print-pdf-btn').onclick = () => {
+    renderPreview();
+    const prevView = activeView;
+    if (prevView !== 'vertical') {
+      document.getElementById('view-vertical').classList.remove('hidden');
+      document.getElementById('view-edit').classList.add('hidden');
+      document.getElementById('view-dict').classList.add('hidden');
+    }
+    window.print();
+    if (prevView !== 'vertical') {
+      document.getElementById('view-vertical').classList.add('hidden');
+      document.getElementById('view-' + prevView).classList.remove('hidden');
+    }
+  };
+  document.getElementById('ep-title-input').addEventListener('input', onEditorChange);
+  document.getElementById('ep-synopsis-input').addEventListener('input', onEditorChange);
+  try { const g = localStorage.getItem('ssm_ms_goal_v1'); if (g) document.getElementById('goal-input').value = g; } catch {}
+  document.getElementById('goal-input').addEventListener('input', (e) => {
+    try { localStorage.setItem('ssm_ms_goal_v1', e.target.value); } catch {}
+    updateStats(document.getElementById('editor-textarea').value);
+  });
+  document.getElementById('punct-btn').onclick = () => {
+    const ta = document.getElementById('editor-textarea');
+    const before = ta.value;
+    const after = before
+      .replace(/\.{3,}|…{1}/g, (m) => m === '…' ? '……' : '……')
+      .replace(/・{3,}/g, '……')
+      .replace(/…{3,}/g, '……')
+      .replace(/-{2,}|—{1}/g, '──');
+    if (after === before) { toast('整形が必要な約物は見つかりませんでした'); return; }
+    ta.value = after;
+    ta.dispatchEvent(new Event('input'));
+    toast('三点リーダー(……)・ダッシュ(──)を整形しました');
+  };
+  document.getElementById('indent-btn').onclick = () => {
+    const ta = document.getElementById('editor-textarea');
+    const lines = (ta.value || '').split(/\r?\n/).map(line => {
+      if (!line.trim()) return line;
+      if (/^[　「『（【〈《]/.test(line)) return line;
+      return '　' + line;
+    });
+    ta.value = lines.join('\n');
+    onEditorChange();
+    toast('行頭を全角一字下げに整形しました');
+  };
+
+  document.querySelectorAll('.view-btn').forEach(b => b.onclick = () => {
+    activeView = b.dataset.view;
+    document.querySelectorAll('.view-btn').forEach(x => x.className = `view-btn px-2.5 py-1 rounded-lg ${x.dataset.view === activeView ? 'bg-emerald-600 text-white' : 'opacity-70'}`);
+    ['edit','vertical','dict'].forEach(v => document.getElementById('view-' + v).classList.toggle('hidden', v !== activeView));
+    if (activeView !== 'edit') renderPreview();
+  });
+
+  document.getElementById('add-part-btn').onclick = () => {
+    const p = getProject(); ensurePlot(p);
+    p.plot.parts.push({ id: 'part_' + Date.now(), title: `第${p.plot.parts.length + 1}部`, timeWhen: '', stage: '', synopsis: '', chapters: [] });
+    saveSSM(); renderTree(); toast('部を追加しました');
+  };
+  document.getElementById('add-ep-btn').onclick = () => {
+    const p = getProject(); ensurePlot(p);
+    const ei = p.plot.standaloneEpisodes.length;
+    p.plot.standaloneEpisodes.push({ id: 'ep_' + Date.now(), num: ei + 1, title: `新しい話 ${ei + 1}`, timeWhen: '', stage: '', synopsis: '', body: '', freeMemo: '' });
+    activeEpRef = { kind: 'standaloneEp', epIdx: ei };
+    saveSSM(); renderTree(); loadActiveEpIntoEditor(); toast('新しい話を追加しました');
+  };
+
+  document.getElementById('copy-btn').onclick = () => {
+    navigator.clipboard.writeText(document.getElementById('editor-textarea').value || '').then(() => toast('本文をコピーしました'));
+  };
+  document.getElementById('export-ep-btn').onclick = () => {
+    const ep = getEpByRef(activeEpRef);
+    const title = ep?.title || '原稿';
+    downloadTxt(`${title}.txt`, `【${title}】\n${ep?.synopsis ? ep.synopsis + '\n\n' : '\n'}${document.getElementById('editor-textarea').value || ''}`);
+    toast('TXTファイルを保存しました');
+  };
+  document.getElementById('export-all-btn').onclick = () => {
+    const p = getProject();
+    const content = allEpisodes(p).map(item => `==============================\n${item.label}\n==============================\n\n${item.ep.body || ''}\n`).join('\n\n');
+    downloadTxt(`${p.name}_全話原稿.txt`, content || '（原稿がありません）');
+    toast('全話TXTを出力しました');
+  };
+
+  document.getElementById('ai-write-btn').onclick = async () => {
+    const req = document.getElementById('ai-prompt').value.trim();
+    if (!req) { toast('書きたいシーンや要望を入力してください'); return; }
+    const ta = document.getElementById('editor-textarea');
+    const cfg = getAiConfig();
+    if (cfg.apiKey) {
+      toast('AIで本文を執筆中...');
+      try {
+        const tail = ta.value.slice(-400);
+        const chars = (getProject().characters || []).map(c => c.name).slice(0, 6).join('、');
+        const generated = await callGemini(`あなたは小説執筆支援AIです。以下の要望に沿って、自然で情景豊かな日本語小説の本文を250〜400字程度で書いてください。前置き不要で本文のみ返してください。\n登場人物候補：${chars || '未指定'}\n直前の文：${tail || '（冒頭）'}\n要望：${req}`);
+        if (generated) {
+          ta.value = (ta.value ? ta.value.trimEnd() + '\n\n' : '') + generated.trim();
+          onEditorChange(); toast('AI本文を追記しました'); return;
+        }
+      } catch (e) { toast('AI通信に失敗したためテンプレートを挿入しました'); }
+    }
+    const chars = (getProject().characters || []).map(c => c.name);
+    const c1 = chars[0] || '彼女'; const c2 = chars[1] || '彼';
+    const tpl = `　${req}。\n　静まり返った空気がわずかに揺れる。${c1}は小さく息を吸い、視線の先にいる${c2}を見据えた。\n「……今、言えるのはこれだけだ」\n　言葉の余韻が消えぬうちに、二人の間にあった見えない境界が少しだけ近づいた気がした。`;
+    ta.value = (ta.value ? ta.value.trimEnd() + '\n\n' : '') + tpl;
+    onEditorChange(); toast('要望を元に下書きを追記しました');
+  };
+
+  // AI settings modal
+  const openModal = (title, html) => { document.getElementById('modal-title').textContent = title; document.getElementById('modal-body').innerHTML = html; document.getElementById('modal-bg').classList.remove('hidden'); document.getElementById('modal-bg').classList.add('flex'); };
+  const closeModal = () => { document.getElementById('modal-bg').classList.add('hidden'); document.getElementById('modal-bg').classList.remove('flex'); };
+  document.getElementById('modal-close').onclick = closeModal;
+  document.getElementById('ai-config-btn').onclick = () => {
+    const cfg = getAiConfig();
+    const mode = cfg.aiMode || (cfg.proxyUrl ? 'proxy' : 'byok');
+    openModal('AI連携設定（自前キー／運営プロキシ切替）', `
+      <p class="text-xs opacity-70 leading-relaxed">ユーザー自身のAPIキー方式と、運営側がAI処理を肩代わりするプロキシ方式を切り替えられます。未設定でも内蔵テンプレートが動作します。</p>
+      <div><label class="block text-xs font-bold mb-1">接続方式</label><select id="cfg-mode" class="w-full px-3 py-2 rounded-xl border border-slate-200 text-xs font-semibold"><option value="byok" ${mode==='byok'?'selected':''}>自前APIキー方式（ブラウザ内保存）</option><option value="proxy" ${mode==='proxy'?'selected':''}>運営AIプロキシ方式（APIキー不要）</option></select></div>
+      <div id="cfg-byok-box" class="${mode==='proxy'?'hidden':''}"><label class="block text-xs font-bold mb-1">Gemini APIキー</label><input id="cfg-key" type="password" value="${esc(cfg.apiKey || '')}" placeholder="AIza..." class="w-full px-3 py-2 rounded-xl border border-slate-200 text-xs" /></div>
+      <div id="cfg-proxy-box" class="${mode==='proxy'?'':'hidden'}"><label class="block text-xs font-bold mb-1">運営プロキシURL</label><input id="cfg-proxy" type="url" value="${esc(cfg.proxyUrl || '')}" placeholder="https://your-proxy.example/api/generate" class="w-full px-3 py-2 rounded-xl border border-slate-200 text-xs" /></div>
+      <div><label class="block text-xs font-bold mb-1">モデル名</label><input id="cfg-model" value="${esc(cfg.model || 'gemini-2.0-flash')}" class="w-full px-3 py-2 rounded-xl border border-slate-200 text-xs" /></div>
+      <div class="flex justify-end gap-2"><button id="cfg-clear" class="px-3 py-2 rounded-xl bg-rose-50 text-rose-600 text-xs font-bold">解除</button><button id="cfg-save" class="px-4 py-2 rounded-xl bg-violet-600 text-white text-xs font-bold">保存</button></div>
+    `);
+    document.getElementById('cfg-mode').onchange = (e) => {
+      const isP = e.target.value === 'proxy';
+      document.getElementById('cfg-byok-box').classList.toggle('hidden', isP);
+      document.getElementById('cfg-proxy-box').classList.toggle('hidden', !isP);
+    };
+    document.getElementById('cfg-save').onclick = () => {
+      const next = { aiMode: document.getElementById('cfg-mode').value, apiKey: document.getElementById('cfg-key').value.trim(), proxyUrl: document.getElementById('cfg-proxy').value.trim(), model: document.getElementById('cfg-model').value.trim() || 'gemini-2.0-flash' };
+      localStorage.setItem(AI_KEY, JSON.stringify(next)); updateAiBadge(); closeModal(); toast('AI設定を保存しました');
+    };
+    document.getElementById('cfg-clear').onclick = () => { localStorage.removeItem(AI_KEY); updateAiBadge(); closeModal(); toast('AI設定を解除しました'); };
+  };
+
+  document.getElementById('theme-btn').onclick = () => { ssmData.darkMode = !ssmData.darkMode; saveSSM(); document.body.classList.toggle('dark-mode', ssmData.darkMode); };
+  document.getElementById('proj-select').onchange = (e) => { ssmData.activeProjectId = e.target.value; saveSSM(); ensurePlot(getProject()); pickDefaultEp(); renderTree(); renderChars(); loadActiveEpIntoEditor(); };
+
+
+  // --- 長編執筆：前話／次話移動＆全話合計文字数 ---
+  function listAllEpisodeRefs() {
+    const p = getProject();
+    if (!p || !p.plot) return [];
+    const out = [];
+    (p.plot.standaloneEpisodes || []).forEach(ep => out.push({ scope: 'standalone', ep }));
+    (p.plot.parts || []).forEach(part => {
+      (part.chapters || []).forEach(ch => {
+        (ch.episodes || []).forEach(ep => out.push({ scope: 'part', partId: part.id, chapterId: ch.id, ep }));
+      });
+    });
+    return out;
+  }
+  function updateTotalProjChars() {
+    const el = document.getElementById('total-proj-chars');
+    if (!el) return;
+    const sum = listAllEpisodeRefs().reduce((acc, r) => acc + ((r.ep.body || '').length), 0);
+    el.textContent = `計 ${sum.toLocaleString('ja-JP')}字`;
+  }
+  function jumpEpisode(delta) {
+    const refs = listAllEpisodeRefs();
+    if (!refs.length) return;
+    const curEp = getActiveEp();
+    const curIdx = curEp ? refs.findIndex(r => r.ep.id === curEp.id) : 0;
+    const nextIdx = Math.max(0, Math.min(refs.length - 1, curIdx + delta));
+    if (nextIdx === curIdx && curEp) { toast(delta < 0 ? '最初の話です' : '最後の話です'); return; }
+    const target = refs[nextIdx];
+    activeRef = target.scope === 'standalone'
+      ? { scope: 'standalone', epId: target.ep.id }
+      : { scope: 'part', partId: target.partId, chapterId: target.chapterId, epId: target.ep.id };
+    renderTree();
+    loadActiveEpIntoEditor();
+    updateTotalProjChars();
+  }
+  const _prevEpBtn = document.getElementById('prev-ep-btn');
+  const _nextEpBtn = document.getElementById('next-ep-btn');
+  if (_prevEpBtn) _prevEpBtn.onclick = () => jumpEpisode(-1);
+  if (_nextEpBtn) _nextEpBtn.onclick = () => jumpEpisode(1);
+  setInterval(updateTotalProjChars, 2500);
+  setTimeout(updateTotalProjChars, 300);
+
+
+  // --- 本文検索＆一括置換（横書き／縦書き両対応・Undo互換） ---
+  (function() {
+    const bar = document.getElementById('find-replace-bar');
+    const toggle = document.getElementById('find-toggle-btn');
+    const fInput = document.getElementById('find-input');
+    const rInput = document.getElementById('replace-input');
+    const cntEl = document.getElementById('find-count');
+    let searchCursor = 0;
+
+    function getActiveTextarea() {
+      const vEdit = document.getElementById('vertical-editor-textarea');
+      if (vEdit && vEdit.offsetParent !== null) return vEdit;
+      return document.getElementById('body-input');
+    }
+    function countMatches() {
+      const q = fInput ? fInput.value : '';
+      const ta = getActiveTextarea();
+      if (!cntEl || !ta) return 0;
+      if (!q) { cntEl.textContent = '0件'; return 0; }
+      let c = 0, pos = 0;
+      while ((pos = ta.value.indexOf(q, pos)) !== -1) { c++; pos += q.length; }
+      cntEl.textContent = `${c}件`;
+      return c;
+    }
+    if (toggle && bar) {
+      toggle.onclick = () => {
+        bar.classList.toggle('hidden');
+        if (!bar.classList.contains('hidden')) { fInput.focus(); countMatches(); }
+      };
+    }
+    const cls = document.getElementById('find-close-btn');
+    if (cls && bar) cls.onclick = () => bar.classList.add('hidden');
+    if (fInput) fInput.addEventListener('input', () => { searchCursor = 0; countMatches(); });
+
+    const nextBtn = document.getElementById('find-next-btn');
+    if (nextBtn) nextBtn.onclick = () => {
+      const q = fInput.value;
+      const ta = getActiveTextarea();
+      if (!q || !ta) return;
+      let idx = ta.value.indexOf(q, searchCursor);
+      if (idx === -1) idx = ta.value.indexOf(q, 0);
+      if (idx === -1) { toast('該当箇所が見つかりませんでした'); return; }
+      ta.focus();
+      ta.setSelectionRange(idx, idx + q.length);
+      searchCursor = idx + q.length;
+      countMatches();
+    };
+
+    const repBtn = document.getElementById('replace-all-btn');
+    if (repBtn) repBtn.onclick = () => {
+      const q = fInput.value;
+      const rep = rInput.value;
+      const ta = getActiveTextarea();
+      if (!q || !ta) return;
+      const c = countMatches();
+      if (!c) { toast('置換対象が見つかりませんでした'); return; }
+      if (typeof pushUndo === 'function') pushUndo(document.getElementById('body-input').value);
+      const nextVal = ta.value.split(q).join(rep);
+      document.getElementById('body-input').value = nextVal;
+      const vEdit = document.getElementById('vertical-editor-textarea');
+      if (vEdit) vEdit.value = nextVal;
+      if (typeof onEditorChange === 'function') onEditorChange();
+      countMatches();
+      toast(`${c}件を「${rep}」に置換しました`);
+    };
+
+    // Persist target word count goal across reloads
+    const gEl = document.getElementById('goal-input');
+    const GOAL_KEY = 'ssm_me_goal_v1';
+    if (gEl) {
+      const savedGoal = localStorage.getItem(GOAL_KEY);
+      if (savedGoal && Number(savedGoal) >= 100) gEl.value = savedGoal;
+      gEl.addEventListener('change', () => {
+        localStorage.setItem(GOAL_KEY, gEl.value);
+      });
+    }
+  })();
+
+  loadSSM();
+  if (window.lucide) lucide.createIcons();
+  </script>
+
+<!-- SSM_STORAGE_HUD -->
+<div id="ssm-storage-hud" class="no-print fixed bottom-3 left-3 z-40 text-[11px] font-sans" style="max-width:260px;">
+  <style>
+    @media print { #ssm-storage-hud { display: none !important; } }
+    #ssm-storage-panel { box-shadow: 0 10px 25px rgba(15,23,42,.14); }
+  </style>
+  <button id="ssm-storage-toggle" type="button" aria-label="保存容量とバックアップ状況を開く" class="flex items-center gap-1.5 px-2.5 py-1.5 rounded-full bg-white/95 border border-slate-200 text-slate-700 shadow-sm hover:bg-slate-50 transition">
+    <span id="ssm-storage-dot" class="inline-block w-2 h-2 rounded-full bg-emerald-500"></span>
+    <span id="ssm-storage-label" class="font-bold tabular-nums">保存容量 --</span>
+    <span id="ssm-backup-badge" class="hidden px-1.5 py-0.5 rounded-full bg-amber-100 text-amber-800 text-[10px] font-bold">要バックアップ</span>
+  </button>
+  <div id="ssm-storage-panel" class="hidden mt-1.5 p-3 rounded-2xl bg-white border border-slate-200 text-slate-700 space-y-2">
+    <div class="flex items-center justify-between gap-2">
+      <span class="font-extrabold text-xs">保存容量（目安 5MB）</span>
+      <button id="ssm-storage-close" type="button" aria-label="保存容量パネルを閉じる" class="text-slate-400 hover:text-slate-700 text-xs font-bold px-1">✕</button>
+    </div>
+    <div class="w-full h-2 rounded-full bg-slate-100 overflow-hidden">
+      <div id="ssm-storage-bar" class="h-full bg-emerald-500 transition-all" style="width:0%"></div>
+    </div>
+    <div class="flex justify-between text-[10px] text-slate-500 tabular-nums">
+      <span id="ssm-storage-detail">合計: -- KB</span>
+      <span id="ssm-storage-ssm">SSM: -- KB</span>
+    </div>
+    <div id="ssm-backup-info" class="text-[10px] text-slate-500">最終バックアップ: 未実施</div>
+    <div class="flex gap-1.5">
+      <button id="ssm-backup-export" type="button" aria-label="全データをJSONバックアップ保存" class="flex-1 px-2.5 py-1.5 rounded-xl bg-slate-900 text-white font-bold text-[10px] hover:bg-slate-800">JSONバックアップ保存</button>
+    </div>
+  </div>
+</div>
+<script>
+(function(){
+  const QUOTA_BYTES = 5 * 1024 * 1024;
+  const BACKUP_KEY = 'ssm_last_backup_at';
+  function calcBytes() {
+    let total = 0, ssmBytes = 0;
+    try {
+      for (let i = 0; i < localStorage.length; i++) {
+        const k = localStorage.key(i) || '';
+        const v = localStorage.getItem(k) || '';
+        const sz = (k.length + v.length) * 2;
+        total += sz;
+        if (k === 'ssm_creator_studio_v3') ssmBytes = sz;
+      }
+    } catch {}
+    return { total, ssmBytes };
+  }
+  function updateHud() {
+    const { total, ssmBytes } = calcBytes();
+    const pct = Math.min(100, (total / QUOTA_BYTES) * 100);
+    const totalKb = (total / 1024).toFixed(1);
+    const ssmKb = (ssmBytes / 1024).toFixed(1);
+    const totalMb = (total / (1024 * 1024)).toFixed(2);
+    const lbl = document.getElementById('ssm-storage-label');
+    const bar = document.getElementById('ssm-storage-bar');
+    const dot = document.getElementById('ssm-storage-dot');
+    const det = document.getElementById('ssm-storage-detail');
+    const ssmEl = document.getElementById('ssm-storage-ssm');
+    const bBadge = document.getElementById('ssm-backup-badge');
+    const bInfo = document.getElementById('ssm-backup-info');
+    if (!lbl || !bar) return;
+    lbl.textContent = `容量 ${totalMb}MB (${pct.toFixed(0)}%)`;
+    bar.style.width = `${Math.max(2, pct).toFixed(1)}%`;
+    det.textContent = `合計: ${totalKb} KB`;
+    ssmEl.textContent = `SSM: ${ssmKb} KB`;
+    const colorCls = pct >= 80 ? 'bg-rose-500' : (pct >= 60 ? 'bg-amber-500' : 'bg-emerald-500');
+    bar.className = `h-full transition-all ${colorCls}`;
+    dot.className = `inline-block w-2 h-2 rounded-full ${colorCls}`;
+    let last = '';
+    let needBackup = false;
+    try {
+      last = localStorage.getItem(BACKUP_KEY) || '';
+      if (!last) { needBackup = ssmBytes > 1024; }
+      else {
+        const diffDays = (Date.now() - Number(last)) / (1000 * 60 * 60 * 24);
+        if (diffDays >= 7) needBackup = true;
+      }
+    } catch {}
+    if (bInfo) {
+      bInfo.textContent = last
+        ? `最終バックアップ: ${new Date(Number(last)).toLocaleDateString('ja-JP')}`
+        : '最終バックアップ: 未実施（7日毎の保存を推奨）';
+    }
+    if (bBadge) bBadge.classList.toggle('hidden', !needBackup);
+  }
+  const toggle = document.getElementById('ssm-storage-toggle');
+  const panel = document.getElementById('ssm-storage-panel');
+  const closeBtn = document.getElementById('ssm-storage-close');
+  const expBtn = document.getElementById('ssm-backup-export');
+  if (toggle && panel) {
+    toggle.addEventListener('click', () => { updateHud(); panel.classList.toggle('hidden'); });
+  }
+  if (closeBtn && panel) closeBtn.addEventListener('click', () => panel.classList.add('hidden'));
+  if (expBtn) {
+    expBtn.addEventListener('click', () => {
+      try {
+        const payload = {};
+        for (let i = 0; i < localStorage.length; i++) {
+          const k = localStorage.key(i);
+          if (k && k.startsWith('ssm_')) payload[k] = localStorage.getItem(k);
+        }
+        const blob = new Blob([JSON.stringify(payload, null, 2)], { type: 'application/json;charset=utf-8' });
+        const d = new Date();
+        const stamp = `${d.getFullYear()}${String(d.getMonth()+1).padStart(2,'0')}${String(d.getDate()).padStart(2,'0')}`;
+        const a = document.createElement('a');
+        a.href = URL.createObjectURL(blob);
+        a.download = `ssm_backup_${stamp}.json`;
+        a.click();
+        setTimeout(() => URL.revokeObjectURL(a.href), 1000);
+        localStorage.setItem(BACKUP_KEY, String(Date.now()));
+        updateHud();
+      } catch {}
+    });
+  }
+  updateHud();
+  setInterval(updateHud, 15000);
+})();
+</script>
+<script src="./ssm-snapshots.js" defer></script>
+</body>
+</html>

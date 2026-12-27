@@ -1,0 +1,750 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>創作お題・シチュエーションガチャ ― SSM連携ツール</title>
+  <script src="https://cdn.tailwindcss.com/3.4.17"></script>
+  <script src="https://unpkg.com/lucide@0.460.0/dist/umd/lucide.min.js"></script>
+  <style>
+    @import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Noto+Sans+JP:wght@400;500;600;700;800&display=swap');
+    body { font-family: 'Inter', 'Noto Sans JP', sans-serif; background: #f8fafc; color: #0f172a; }
+    body.dark-mode { background: #020617; color: #f1f5f9; }
+    body.dark-mode .card, body.dark-mode header { background: #0f172a !important; border-color: #1e293b !important; color: #f1f5f9 !important; }
+    body.dark-mode .sub-panel { background: #1e293b !important; border-color: #334155 !important; }
+    body.dark-mode input, body.dark-mode select, body.dark-mode textarea { background: #020617 !important; border-color: #334155 !important; color: #f1f5f9 !important; }
+    .slot-pop { animation: slotPop 0.25s ease-out; }
+    @keyframes slotPop { from { transform: scale(0.96); opacity: 0.5; } to { transform: scale(1); opacity: 1; } }
+  </style>
+  <link rel="manifest" href="./manifest.json" />
+</head>
+<body class="min-h-screen flex flex-col">
+  <div id="toast" class="fixed bottom-4 right-4 z-50 flex flex-col gap-2 pointer-events-none"></div>
+
+  <header class="bg-white border-b border-slate-200 sticky top-0 z-30">
+    <div class="max-w-7xl mx-auto px-3 sm:px-4 h-14 flex items-center justify-between gap-2">
+      <div class="flex items-center gap-2 min-w-0">
+        <a href="./ssm.html" class="flex items-center gap-2 shrink-0">
+          <div class="w-8 h-8 rounded-xl bg-gradient-to-br from-amber-500 to-rose-500 text-white flex items-center justify-center font-bold text-sm">S</div>
+          <span class="font-bold text-sm whitespace-nowrap">SSM <span class="hidden sm:inline text-xs font-normal opacity-70">― 創作お題・シチュエーションガチャ</span></span>
+        </a>
+        <nav class="hidden lg:flex items-center gap-1 ml-2 bg-slate-100 sub-panel p-1 rounded-xl text-xs font-semibold">
+          <a href="./ssm.html" class="px-2.5 py-1 rounded-lg hover:bg-white/70 whitespace-nowrap">主サイト</a>
+          <a href="./name-generator.html" class="px-2.5 py-1 rounded-lg hover:bg-white/70 whitespace-nowrap">名前生成</a>
+          <a href="./appearance-guide.html" class="px-2.5 py-1 rounded-lg hover:bg-white/70 whitespace-nowrap">見た目まとめ＋診断</a>
+          <a href="./manuscript-editor.html" class="px-2.5 py-1 rounded-lg hover:bg-white/70 whitespace-nowrap">原稿用紙</a>
+          <a href="./prompt-gacha.html" class="px-2.5 py-1 rounded-lg bg-amber-500 text-white whitespace-nowrap">お題ガチャ</a>
+        </nav>
+      </div>
+      <div class="flex items-center gap-1.5 shrink-0">
+        <select id="proj-select" aria-label="連携先SSMプロジェクト" class="text-xs font-semibold bg-slate-50 border border-slate-200 rounded-xl px-2 py-1.5 max-w-[140px] truncate" title="連携先SSMプロジェクト"></select>
+        <button id="ai-config-btn" aria-label="AI設定を開く" class="px-2.5 py-1.5 rounded-xl bg-violet-50 border border-violet-200 text-violet-700 text-xs font-bold whitespace-nowrap">AI設定</button>
+        <button id="theme-btn" class="p-1.5 rounded-xl bg-white border border-slate-200 text-xs" title="テーマ切替" aria-label="テーマ切替">🌙</button>
+      </div>
+    </div>
+    <div class="lg:hidden flex items-center gap-1 px-2 py-1 bg-slate-50 sub-panel border-t border-slate-100 overflow-x-auto text-[11px] font-semibold">
+      <a href="./ssm.html" class="px-2.5 py-1 rounded-lg shrink-0 whitespace-nowrap">主サイト</a>
+      <a href="./name-generator.html" class="px-2.5 py-1 rounded-lg shrink-0 whitespace-nowrap">名前生成</a>
+      <a href="./appearance-guide.html" class="px-2.5 py-1 rounded-lg shrink-0 whitespace-nowrap">見た目まとめ＋診断</a>
+      <a href="./manuscript-editor.html" class="px-2.5 py-1 rounded-lg shrink-0 whitespace-nowrap">原稿用紙</a>
+      <a href="./prompt-gacha.html" class="px-2.5 py-1 rounded-lg bg-amber-500 text-white shrink-0 whitespace-nowrap">お題ガチャ</a>
+    </div>
+  </header>
+
+  <main class="flex-1 max-w-6xl w-full mx-auto px-4 py-6 space-y-5">
+    <div class="flex flex-wrap items-end justify-between gap-3">
+      <div>
+        <h1 class="text-2xl font-extrabold tracking-tight">創作お題・シチュエーションガチャ</h1>
+        <p class="text-xs opacity-70 mt-1">ジャンル・世界観・登場人物・展開をランダム抽選。SSMの自キャラを混ぜたり、そのままプロットへ送れます。</p>
+      </div>
+      <label class="inline-flex items-center gap-2 px-3 py-2 rounded-xl card bg-white border border-slate-200 text-xs font-bold cursor-pointer">
+        <input id="use-ssm-chars" type="checkbox" class="rounded accent-amber-500" />
+        <span>SSMの自キャラを混ぜる</span>
+      </label>
+    </div>
+
+    <!-- AI Quick Fill -->
+    <div class="card bg-gradient-to-r from-violet-50 to-amber-50 border border-violet-200 rounded-2xl p-4 space-y-2.5">
+      <div class="flex items-center justify-between gap-2">
+        <span class="text-xs font-extrabold text-violet-900">✨ AIおまかせ要望入力（ざっくりしたアイデアから全スロット＋起承転結を自動作成）</span>
+        <span id="ai-mode-badge" class="text-[10px] font-bold px-2 py-0.5 rounded-full bg-white text-violet-700 border border-violet-200">内蔵お題エンジン</span>
+      </div>
+      <div class="flex flex-col sm:flex-row gap-2">
+        <input id="ai-prompt" type="text" placeholder="例：雨の学園で記憶を失った転校生とミステリーを解く / 切ないSFバディもの / 笑える異世界居酒屋" class="flex-1 px-3 py-2 rounded-xl border border-violet-200 bg-white text-sm" />
+        <button id="ai-gen-btn" class="px-4 py-2 rounded-xl bg-violet-600 hover:bg-violet-700 text-white text-xs font-bold whitespace-nowrap">要望から作成</button>
+      </div>
+    </div>
+
+    <!-- Main Action Bar -->
+    <div class="flex flex-wrap items-center justify-between gap-3">
+      <div class="flex flex-wrap gap-2">
+        <button id="roll-all-btn" class="px-6 py-3 rounded-2xl bg-gradient-to-r from-amber-500 to-rose-500 hover:from-amber-600 hover:to-rose-600 text-white font-extrabold text-sm shadow-md transition">🎲 ガチャを回す（ロック以外）</button>
+        <button id="unlock-all-btn" class="px-4 py-3 rounded-2xl card bg-white border border-slate-200 text-xs font-bold hover:opacity-80">全ロック解除</button>
+        <button id="history-btn" type="button" aria-label="直近の抽選履歴から戻す" class="px-4 py-3 rounded-2xl card bg-white border border-slate-200 text-xs font-bold hover:opacity-80">↺ 履歴 (0)</button>
+      </div>
+      <div class="flex flex-wrap gap-2 text-xs font-bold">
+        <button id="copy-result-btn" class="px-3.5 py-2 rounded-xl card bg-white border border-slate-200">コピー</button>
+        <button id="fav-save-btn" class="px-3.5 py-2 rounded-xl bg-amber-100 border border-amber-300 text-amber-900">★ 保存</button>
+        <button id="send-overall-btn" class="px-3.5 py-2 rounded-xl bg-indigo-600 text-white">SSM全体プロットへ送る</button>
+        <button id="send-ep-btn" class="px-3.5 py-2 rounded-xl bg-emerald-600 text-white">SSM話プロットへ送る</button>
+      </div>
+    </div>
+
+    <!-- Slot Cards Grid -->
+    <div id="slot-grid" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4"></div>
+
+    <!-- Character Attribute Gacha (split per attribute with individual lock) -->
+    <section class="card bg-white border border-slate-200 rounded-2xl p-5 space-y-4">
+      <div class="flex flex-wrap items-center justify-between gap-2">
+        <div>
+          <h2 class="text-sm font-extrabold">👥 登場人物・属性バラしガチャ（項目ごとの個別ロック付き）</h2>
+          <p class="text-[11px] opacity-65 mt-0.5">性別・立場・性格・職業・口調・ギャップ／秘密を1項目ずつ独立して抽選・固定し、人物カードやSSMキャラ作成へそのまま反映できます。</p>
+        </div>
+        <div class="flex flex-wrap gap-1.5 text-xs font-bold">
+          <button id="attr-roll-all-btn" type="button" aria-label="人物属性をすべて抽選" class="px-3.5 py-1.5 rounded-xl bg-gradient-to-r from-indigo-600 to-violet-600 text-white hover:opacity-90">🎲 属性を全抽選</button>
+          <button id="attr-unlock-all-btn" type="button" aria-label="人物属性のロックを全解除" class="px-3 py-1.5 rounded-xl bg-slate-100 sub-panel border border-slate-200 hover:opacity-80">属性ロック全解除</button>
+          <button id="attr-apply-btn" type="button" aria-label="抽選した属性をメインお題と起承転結へ反映" class="px-3.5 py-1.5 rounded-xl bg-amber-500 text-white hover:bg-amber-600">お題のA/Bへ反映</button>
+          <a href="./name-generator.html" class="px-2.5 py-1.5 rounded-xl bg-indigo-50 border border-indigo-200 text-indigo-700 hover:bg-indigo-100">名前生成 →</a>
+          <a href="./appearance-guide.html" class="px-2.5 py-1.5 rounded-xl bg-rose-50 border border-rose-200 text-rose-700 hover:bg-rose-100">見た目図鑑 →</a>
+        </div>
+      </div>
+      <div id="char-attr-grid" class="grid grid-cols-1 lg:grid-cols-2 gap-4"></div>
+    </section>
+
+    <!-- Story Seed / Plot Outline -->
+    <div class="card bg-white border border-slate-200 rounded-2xl p-5 space-y-3">
+      <div class="flex flex-wrap items-center justify-between gap-2">
+        <h2 class="text-sm font-extrabold">📝 起承転結・あらすじたたき台</h2>
+        <div class="flex flex-wrap gap-1.5"><button id="copy-plot-btn" class="px-3 py-1.5 rounded-xl bg-slate-100 border border-slate-200 text-slate-700 text-xs font-bold hover:bg-slate-200">構成をコピー</button><button id="gen-plot-btn" class="px-3 py-1.5 rounded-xl bg-slate-800 text-white text-xs font-bold hover:bg-slate-900">このお題から構成を生成</button></div>
+      </div>
+      <div class="grid grid-cols-1 md:grid-cols-2 gap-3 text-xs">
+        <div class="p-3 rounded-xl bg-slate-50 sub-panel border border-slate-100"><span class="font-extrabold text-indigo-600">起：</span><textarea id="plot-ki" rows="2" class="w-full mt-1 bg-transparent border border-slate-200 rounded-lg p-2 text-xs"></textarea></div>
+        <div class="p-3 rounded-xl bg-slate-50 sub-panel border border-slate-100"><span class="font-extrabold text-emerald-600">承：</span><textarea id="plot-sho" rows="2" class="w-full mt-1 bg-transparent border border-slate-200 rounded-lg p-2 text-xs"></textarea></div>
+        <div class="p-3 rounded-xl bg-slate-50 sub-panel border border-slate-100"><span class="font-extrabold text-amber-600">転：</span><textarea id="plot-ten" rows="2" class="w-full mt-1 bg-transparent border border-slate-200 rounded-lg p-2 text-xs"></textarea></div>
+        <div class="p-3 rounded-xl bg-slate-50 sub-panel border border-slate-100"><span class="font-extrabold text-rose-600">結：</span><textarea id="plot-ketsu" rows="2" class="w-full mt-1 bg-transparent border border-slate-200 rounded-lg p-2 text-xs"></textarea></div>
+      </div>
+    </div>
+
+    <!-- Saved Favorites -->
+    <div class="card bg-white border border-slate-200 rounded-2xl p-5 space-y-3">
+      <div class="flex items-center justify-between">
+        <h2 class="text-sm font-extrabold">★ 保存したお題（<span id="fav-count">0</span>）</h2>
+        <button id="fav-clear-btn" class="text-xs text-rose-600 font-bold hover:underline">全削除</button>
+      </div>
+      <div id="fav-list" class="grid grid-cols-1 md:grid-cols-2 gap-2.5 text-xs"></div>
+    </div>
+  </main>
+
+  <!-- Modal -->
+  <div id="modal-bg" class="fixed inset-0 bg-slate-900/50 backdrop-blur-xs z-50 hidden items-center justify-center p-4">
+    <div class="card bg-white rounded-2xl shadow-2xl border border-slate-200 w-full max-w-md overflow-hidden">
+      <div class="px-5 py-3.5 border-b border-slate-100 flex items-center justify-between">
+        <h3 id="modal-title" class="font-bold text-sm"></h3>
+        <button id="modal-close" class="p-1 rounded-lg hover:bg-slate-100">✕</button>
+      </div>
+      <div id="modal-body" class="p-5 space-y-3"></div>
+    </div>
+  </div>
+
+  <script>
+  const SSM_KEY = 'ssm_creator_studio_v3';
+  const AI_KEY = 'ssm_ai_config_v1';
+  const FAV_KEY = 'ssm_prompt_favs_v1';
+  let ssmData = { activeProjectId: null, darkMode: false, projects: [] };
+  let favs = [];
+  try { favs = JSON.parse(localStorage.getItem(FAV_KEY) || '[]'); } catch { favs = []; }
+
+  const POOLS = {
+    genre: ['ハイファンタジー','現代異能アクション','学園ミステリー','SF・サイバーパンク','大正ロマン・歴史','ラブコメ','ダークサスペンス','ヒューマンドラマ','和風伝奇','お仕事・群像劇','タイムリープ','日常コメディ'],
+    world: ['雲の上に浮かぶ図書館都市','終電が終わらない夜の東京','魔法が電力のように売られる港町','四季が1週間で巡る孤島','人間と機械が同じ学園に通う近未来','雪とガス灯に包まれた旧帝国','廃墟を列車で巡る旅団','地下100層まで続く巨大学術塔','黄昏が永遠に続く湖畔の宿','記憶を質に入れられる裏通りの古書店'],
+    charA: ['無口だが料理が上手い用心棒','嘘を見抜く目を持つ落ちこぼれ生徒','過去の記憶を売って生きる旅人','完璧主義の若手官僚','幽霊とだけ会話できる古本屋店主','笑顔の裏に秘密を抱える騎士団副長','機械いじりが好きな天才発明少女','引退したはずの元・伝説の暗殺者','星を読むことだけが取り柄の少年','冷徹と噂される実はお人好しの社長'],
+    charB: ['正体不明の明るい転校生','主を裏切ったばかりの元相棒','誰からも好かれるが本心が見えない医者','規則に厳しいライバル捜査官','封印が解けてしまったおしゃべりな精霊','10年後の未来から来たと主張する青年','声を出せない歌姫','借金まみれの情報屋','人間の感情を学びたいアンドロイド','強気で負けず嫌いな幼馴染'],
+    situation: ['嵐で閉じ込められた山荘での一夜','雨宿りした軒先で同じ鍵を拾う','互いの正体を知らないまま契約結婚・偽装バディを組む','大切な遺言状が白紙にすり替わっていた','祭りの夜、町中の時計が一斉に逆回転を始める','間違えて届いた差出人不明の招待状','24時間以内に消えるはずの証拠を守る','敵同士だった二人が同じ屋台で隣り合う','失われたはずの故郷から手紙が届く','屋上で秘密を共有する共犯関係になる'],
+    twist: ['実は相手こそが探していた張本人だった','守っていたルール自体が最初から罠だった','嘘だと思っていた話に半分だけ真実が混ざっていた','タイムリミットはもう1回分だけ巻き戻せる','味方の中に「昨日の記憶」が違う人物がいる','勝つためには一番大切な約束を破らなければならない','事件の黒幕は、二人を出会わせるために動いていた','本当の目的は奪うことではなく返すことだった'],
+    hook: ['「君が忘れた名前を、僕はまだ覚えている」','その傘の持ち手には、確かに見覚えのある傷があった。','「ルールは一つ。明日になったら、今日のことは全部忘れろ」','朝のニュースは、昨日の死をまだ報じていなかった。','「頼む、今夜だけ僕の共犯になってくれ」','扉を開けた瞬間、外の季節が変わっていた。']
+  };
+
+  const SLOTS = [
+    { key: 'genre', label: 'ジャンル', color: 'border-indigo-300' },
+    { key: 'world', label: '世界観・舞台', color: 'border-cyan-300' },
+    { key: 'charA', label: '登場人物 A', color: 'border-emerald-300' },
+    { key: 'charB', label: '登場人物 B', color: 'border-teal-300' },
+    { key: 'situation', label: 'シチュエーション', color: 'border-amber-300' },
+    { key: 'twist', label: '展開・制約・ひねり', color: 'border-rose-300' },
+    { key: 'hook', label: '冒頭の一文・セリフ', color: 'border-violet-300', wide: true }
+  ];
+
+  const current = {};
+  const locked = {};
+
+  const esc = s => String(s ?? '').replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;');
+  const pick = arr => arr[Math.floor(Math.random() * arr.length)];
+  const toast = (msg) => {
+    const el = document.createElement('div');
+    el.className = 'bg-slate-900 text-white text-xs font-semibold px-4 py-2.5 rounded-xl shadow-lg';
+    el.textContent = msg;
+    document.getElementById('toast').appendChild(el);
+    setTimeout(() => el.remove(), 2600);
+  };
+
+  function loadSSM() {
+    try { const raw = localStorage.getItem(SSM_KEY); if (raw) ssmData = JSON.parse(raw); } catch (e) {}
+    if (!Array.isArray(ssmData.projects) || !ssmData.projects.length) {
+      ssmData.projects = [{ id: 'proj_sub_' + Date.now(), name: 'SSM連携プロジェクト', characters: [], org: { nodes: [], links: [], history: [], roster: [] }, plot: { overalls: [], parts: [], standaloneChapters: [], standaloneEpisodes: [] }, userDict: [] }];
+      ssmData.activeProjectId = ssmData.projects[0].id;
+      saveSSM();
+    }
+    if (!ssmData.activeProjectId) ssmData.activeProjectId = ssmData.projects[0].id;
+    document.body.classList.toggle('dark-mode', !!ssmData.darkMode);
+    document.getElementById('proj-select').innerHTML = ssmData.projects.map(p => `<option value="${esc(p.id)}" ${p.id === ssmData.activeProjectId ? 'selected' : ''}>${esc(p.name)}</option>`).join('');
+    updateAiBadge();
+  }
+  const getProject = () => ssmData.projects.find(p => p.id === ssmData.activeProjectId) || ssmData.projects[0];
+  const saveSSM = () => localStorage.setItem(SSM_KEY, JSON.stringify(ssmData));
+  const getAiConfig = () => { try { return JSON.parse(localStorage.getItem(AI_KEY) || '{}'); } catch { return {}; } };
+  function updateAiBadge() {
+    const cfg = getAiConfig();
+    const el = document.getElementById('ai-mode-badge');
+    if (!el) return;
+    if (cfg.aiMode === 'proxy' && cfg.proxyUrl) el.textContent = '運営AIプロキシ連携中';
+    else if (cfg.apiKey) el.textContent = `Gemini API連携中 (${cfg.model || 'gemini-2.0-flash'})`;
+    else el.textContent = '内蔵お題エンジン';
+  }
+  async function callGemini(promptText) {
+    const cfg = getAiConfig();
+    if (cfg.aiMode === 'proxy' && cfg.proxyUrl) {
+      const pres = await fetch(cfg.proxyUrl, {
+        method: 'POST', headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ prompt: promptText, model: cfg.model || 'gemini-2.0-flash', source: 'prompt-gacha' })
+      });
+      if (!pres.ok) throw new Error('Proxy HTTP ' + pres.status);
+      const pdata = await pres.json();
+      return pdata?.text || pdata?.candidates?.[0]?.content?.parts?.[0]?.text || '';
+    }
+    if (!cfg.apiKey) return null;
+    const model = cfg.model || 'gemini-2.0-flash';
+    const res = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(model)}:generateContent?key=${encodeURIComponent(cfg.apiKey)}`, {
+      method: 'POST', headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ contents: [{ parts: [{ text: promptText }] }] })
+    });
+    if (!res.ok) throw new Error('HTTP ' + res.status);
+    const data = await res.json();
+    return data?.candidates?.[0]?.content?.parts?.[0]?.text || '';
+  }
+
+  function rollSlot(key) {
+    if (locked[key]) return;
+    const useSsm = document.getElementById('use-ssm-chars').checked;
+    const chars = getProject().characters || [];
+    if ((key === 'charA' || key === 'charB') && useSsm && chars.length) {
+      const c = pick(chars);
+      const pers = c.forms?.[0]?.personality || '';
+      current[key] = `【SSM】${c.name}${pers ? '（' + pers.slice(0, 18) + '）' : ''}`;
+      return;
+    }
+    current[key] = pick(POOLS[key]);
+  }
+
+  function rollAll() {
+    SLOTS.forEach(s => rollSlot(s.key));
+    renderSlots(true);
+    buildLocalPlot();
+    pushRollHistory({ ...current });
+  }
+  // --- 抽選履歴・ロールバック（直近15件） ---
+  const HIST_KEY = 'ssm_pg_history_v1';
+  let rollHistory = [];
+  try { rollHistory = JSON.parse(localStorage.getItem(HIST_KEY) || '[]'); } catch { rollHistory = []; }
+  function updateHistBadge() {
+    const b = document.getElementById('history-btn');
+    if (b) b.textContent = `↺ 履歴 (${rollHistory.length})`;
+  }
+  function pushRollHistory(snap) {
+    if (!snap || !snap.genre) return;
+    const key = `${snap.genre}|${snap.world}|${snap.charA}|${snap.situation}`;
+    if (rollHistory.length && rollHistory[0]._k === key) return;
+    const now = new Date();
+    const ts = `${String(now.getHours()).padStart(2,'0')}:${String(now.getMinutes()).padStart(2,'0')}`;
+    rollHistory.unshift({ ...snap, _ts: ts, _k: key });
+    rollHistory = rollHistory.slice(0, 15);
+    try { localStorage.setItem(HIST_KEY, JSON.stringify(rollHistory)); } catch {}
+    updateHistBadge();
+  }
+  const _histBtn = document.getElementById('history-btn');
+  if (_histBtn) _histBtn.onclick = () => {
+    if (!rollHistory.length) { toast('まだ抽選履歴がありません'); return; }
+    openModal('抽選履歴から戻す（直近15件）', `<div class="space-y-2 max-h-80 overflow-y-auto">${rollHistory.map((h, idx) => `
+      <button type="button" data-hist-idx="${idx}" class="w-full text-left p-3 rounded-xl border border-slate-200 hover:bg-amber-50 hover:border-amber-300 transition space-y-1">
+        <div class="flex items-center justify-between text-[11px] font-bold"><span class="text-amber-700">${esc(h.genre || '')} ／ ${esc(h.world || '')}</span><span class="opacity-50">${esc(h._ts || '')}</span></div>
+        <div class="text-xs font-bold leading-snug">${esc(h.situation || '')}</div>
+        <div class="text-[11px] opacity-70 truncate">A: ${esc(h.charA || '')} ／ B: ${esc(h.charB || '')}</div>
+      </button>
+    `).join('')}</div><div class="flex justify-end pt-2"><button id="hist-clear-btn" type="button" class="px-3 py-1.5 rounded-lg bg-rose-50 text-rose-600 text-xs font-bold">履歴を消去</button></div>`);
+    document.querySelectorAll('[data-hist-idx]').forEach(btn => btn.onclick = () => {
+      const h = rollHistory[Number(btn.dataset.histIdx)];
+      SLOTS.forEach(s => { if (h[s.key] !== undefined) current[s.key] = h[s.key]; });
+      renderSlots(false);
+      buildLocalPlot();
+      closeModal();
+      toast('選択した履歴のお題を復元しました');
+    });
+    const clr = document.getElementById('hist-clear-btn');
+    if (clr) clr.onclick = () => { rollHistory = []; localStorage.removeItem(HIST_KEY); updateHistBadge(); closeModal(); toast('履歴を消去しました'); };
+  };
+  updateHistBadge();
+
+
+  function renderSlots(animate = false) {
+    const grid = document.getElementById('slot-grid');
+    grid.innerHTML = SLOTS.map(s => `
+      <div class="card bg-white border-2 ${locked[s.key] ? 'border-amber-400' : s.color} rounded-2xl p-4 flex flex-col justify-between gap-2 ${s.wide ? 'sm:col-span-2 lg:col-span-3' : ''} ${animate && !locked[s.key] ? 'slot-pop' : ''}">
+        <div class="flex items-center justify-between">
+          <span class="text-[11px] font-extrabold opacity-70">${esc(s.label)}</span>
+          <div class="flex gap-1">
+            ${(s.key === 'charA' || s.key === 'charB') ? `<button data-tempname="${s.key}" class="px-2 py-0.5 rounded-lg text-[11px] font-bold bg-indigo-50 text-indigo-700 border border-indigo-200 hover:bg-indigo-100" title="仮名を付ける" aria-label="仮名を付ける">仮名</button>` : ''}
+            <button data-lock="${s.key}" class="px-2 py-0.5 rounded-lg text-[11px] font-bold border ${locked[s.key] ? 'bg-amber-100 border-amber-300 text-amber-900' : 'bg-slate-50 border-slate-200 opacity-70'}">${locked[s.key] ? '🔒 固定中' : '🔓'}</button>
+            <button data-roll="${s.key}" class="px-2 py-0.5 rounded-lg text-[11px] font-bold bg-slate-100 sub-panel hover:opacity-80">🎲</button>
+          </div>
+        </div>
+        <div class="text-sm font-bold leading-relaxed min-h-[2.5rem] flex items-center">${esc(current[s.key] || '')}</div>
+      </div>
+    `).join('');
+    grid.querySelectorAll('[data-lock]').forEach(b => b.onclick = () => { locked[b.dataset.lock] = !locked[b.dataset.lock]; renderSlots(false); });
+    grid.querySelectorAll('[data-roll]').forEach(b => b.onclick = () => { locked[b.dataset.roll] = false; rollSlot(b.dataset.roll); renderSlots(true); });
+    const TEMP_NAMES = ['朔','蓮','澪','紬','葵','凛','シオン','アレン','エリス','ノエル','Arthur','Elena','リラ','カイン','アンリ','ライラ','アテナ','ジフン'];
+    grid.querySelectorAll('[data-tempname]').forEach(b => b.onclick = () => {
+      const k = b.dataset.tempname;
+      const baseText = (current[k] || '').replace(/^【仮名：[^】]+】/, '');
+      current[k] = `【仮名：${pick(TEMP_NAMES)}】${baseText}`;
+      renderSlots(false); buildLocalPlot(); toast('仮名を割り当てました');
+    });
+  }
+
+  function buildLocalPlot() {
+    document.getElementById('plot-ki').value = `${current.world}を舞台に、${current.charA}と${current.charB}が「${current.situation}」をきっかけに出会う。`;
+    document.getElementById('plot-sho').value = `${current.genre}らしい事件や騒動に巻き込まれ、二人はぎこちなく協力しながら距離を縮めていく。`;
+    document.getElementById('plot-ten').value = `しかし「${current.twist}」という事実が判明し、二人の関係は大きく揺らぐ。`;
+    document.getElementById('plot-ketsu').value = `互いの選択を賭けた決着ののち、冒頭の言葉（${current.hook}）の意味が反転して物語は新しい朝を迎える。`;
+  }
+
+  function summaryText() {
+    return SLOTS.map(s => `【${s.label}】${current[s.key]}`).join('\n') +
+      `\n\n▼起承転結\n起：${document.getElementById('plot-ki').value}\n承：${document.getElementById('plot-sho').value}\n転：${document.getElementById('plot-ten').value}\n結：${document.getElementById('plot-ketsu').value}`;
+  }
+
+  function renderFavs() {
+    document.getElementById('fav-count').textContent = favs.length;
+    const el = document.getElementById('fav-list');
+    el.innerHTML = favs.length ? favs.map((f, i) => `
+      <div class="p-3 rounded-xl bg-amber-50/70 border border-amber-200 flex items-start justify-between gap-2">
+        <div class="space-y-0.5 min-w-0">
+          <div class="font-extrabold text-amber-900 truncate">${esc(f.genre)} × ${esc(f.world)}</div>
+          <div class="opacity-80 line-clamp-2">${esc(f.charA)} ／ ${esc(f.charB)} ／ ${esc(f.situation)}</div>
+        </div>
+        <div class="flex gap-1 shrink-0">
+          <button data-load-fav="${i}" class="px-2 py-1 rounded-lg bg-white border border-amber-300 font-bold text-amber-800">復元</button>
+          <button data-rm-fav="${i}" class="px-1.5 py-1 text-rose-600 font-bold">×</button>
+        </div>
+      </div>
+    `).join('') : '<p class="opacity-50 col-span-2">まだ保存されたお題はありません。</p>';
+    el.querySelectorAll('[data-load-fav]').forEach(b => b.onclick = () => {
+      Object.assign(current, favs[Number(b.dataset.loadFav)]);
+      renderSlots(true); buildLocalPlot(); toast('お題を復元しました');
+    });
+    el.querySelectorAll('[data-rm-fav]').forEach(b => b.onclick = () => {
+      favs.splice(Number(b.dataset.rmFav), 1); localStorage.setItem(FAV_KEY, JSON.stringify(favs)); renderFavs();
+    });
+  }
+
+  document.getElementById('roll-all-btn').onclick = rollAll;
+  document.getElementById('unlock-all-btn').onclick = () => { Object.keys(locked).forEach(k => locked[k] = false); renderSlots(false); toast('全ロックを解除しました'); };
+  document.getElementById('copy-result-btn').onclick = () => navigator.clipboard.writeText(summaryText()).then(() => toast('お題と構成をコピーしました'));
+  document.getElementById('fav-save-btn').onclick = () => { favs.unshift({ ...current }); localStorage.setItem(FAV_KEY, JSON.stringify(favs.slice(0, 30))); renderFavs(); toast('お気に入りに保存しました'); };
+  document.getElementById('fav-clear-btn').onclick = () => { favs = []; localStorage.setItem(FAV_KEY, '[]'); renderFavs(); };
+
+  
+  document.getElementById('copy-plot-btn').onclick = () => {
+    const keys = [['ki','起'],['sho','承'],['ten','転'],['ketsu','結']];
+    const lines = keys.map(([k, label]) => {
+      const el = document.getElementById('plot-' + k);
+      return el ? `【${label}】${el.value || el.textContent || ''}` : '';
+    }).filter(Boolean);
+    if (!lines.length || lines.every(l => l.length <= 3)) { toast('先に構成を生成してください'); return; }
+    navigator.clipboard.writeText(lines.join('\n')).then(() => toast('起承転結をコピーしました')).catch(() => toast('コピーに失敗しました'));
+  };
+
+  document.getElementById('gen-plot-btn').onclick = async () => {
+    const cfg = getAiConfig();
+    if (cfg.apiKey) {
+      toast('AIで起承転結を作成中...');
+      try {
+        const raw = await callGemini(`以下の創作お題から起承転結をJSONのみで返してください。形式: {"ki":"...","sho":"...","ten":"...","ketsu":"..."}\n${SLOTS.map(s => `${s.label}:${current[s.key]}`).join(' / ')}`);
+        const obj = JSON.parse(raw.replace(/```json|```/g, '').trim());
+        ['ki','sho','ten','ketsu'].forEach(k => { if (obj[k]) document.getElementById('plot-' + k).value = obj[k]; });
+        toast('AIで構成を生成しました'); return;
+      } catch (e) { toast('AI通信に失敗したため内蔵エンジンで生成しました'); }
+    }
+    buildLocalPlot(); toast('起承転結のたたき台を更新しました');
+  };
+
+  document.getElementById('ai-gen-btn').onclick = async () => {
+    const req = document.getElementById('ai-prompt').value.trim();
+    if (!req) { rollAll(); return; }
+    const cfg = getAiConfig();
+    if (cfg.apiKey) {
+      toast('AIで全スロットを作成中...');
+      try {
+        const raw = await callGemini(`創作要望「${req}」に合うお題をJSONのみで返してください。形式: {"genre":"","world":"","charA":"","charB":"","situation":"","twist":"","hook":"","ki":"","sho":"","ten":"","ketsu":""}`);
+        const obj = JSON.parse(raw.replace(/```json|```/g, '').trim());
+        SLOTS.forEach(s => { if (obj[s.key] && !locked[s.key]) current[s.key] = obj[s.key]; });
+        ['ki','sho','ten','ketsu'].forEach(k => { if (obj[k]) document.getElementById('plot-' + k).value = obj[k]; });
+        renderSlots(true); toast('AIでお題を作成しました'); return;
+      } catch (e) { toast('AI通信に失敗したため内蔵エンジンで作成しました'); }
+    }
+    // Smart keyword mapping fallback
+    if (!locked.genre) current.genre = /学園|学校/.test(req) ? '学園ミステリー' : (/SF|サイバー|宇宙/.test(req) ? 'SF・サイバーパンク' : (/和|大正|妖|神/.test(req) ? '和風伝奇' : (/異世界|魔法|魔王/.test(req) ? 'ハイファンタジー' : (/笑|コメディ|居酒屋/.test(req) ? '日常コメディ' : pick(POOLS.genre)))));
+    if (!locked.world) current.world = `「${req}」をテーマにした舞台（${pick(POOLS.world)}）`;
+    ['charA','charB','situation','twist','hook'].forEach(k => rollSlot(k));
+    renderSlots(true); buildLocalPlot();
+    toast('要望を反映してお題を生成しました');
+  };
+
+  document.getElementById('send-overall-btn').onclick = () => {
+    const p = getProject();
+    p.plot = p.plot || {}; p.plot.overalls = p.plot.overalls || [];
+    p.plot.overalls.push({
+      id: 'ov_' + Date.now(),
+      title: `ガチャ案：${current.genre}`,
+      ki: document.getElementById('plot-ki').value,
+      sho: document.getElementById('plot-sho').value,
+      ten: document.getElementById('plot-ten').value,
+      ketsu: document.getElementById('plot-ketsu').value
+    });
+    p.plot.activeOverallIdx = p.plot.overalls.length - 1;
+    saveSSM(); toast(`「${p.name}」の全体プロットへ追加しました`);
+  };
+
+  document.getElementById('send-ep-btn').onclick = () => {
+    const p = getProject();
+    p.plot = p.plot || {}; p.plot.standaloneEpisodes = p.plot.standaloneEpisodes || [];
+    p.plot.standaloneEpisodes.push({
+      id: 'ep_' + Date.now(),
+      num: p.plot.standaloneEpisodes.length + 1,
+      title: `お題案：${current.genre}（${current.situation.slice(0, 12)}…）`,
+      timeWhen: '', stage: current.world,
+      synopsis: summaryText(),
+      body: current.hook + '\n',
+      freeMemo: ''
+    });
+    saveSSM(); toast(`「${p.name}」の話プロット（未分類）へ追加しました`);
+  };
+
+  // Modal for AI settings
+  const openModal = (title, html) => { document.getElementById('modal-title').textContent = title; document.getElementById('modal-body').innerHTML = html; document.getElementById('modal-bg').classList.remove('hidden'); document.getElementById('modal-bg').classList.add('flex'); };
+  const closeModal = () => { document.getElementById('modal-bg').classList.add('hidden'); document.getElementById('modal-bg').classList.remove('flex'); };
+  document.getElementById('modal-close').onclick = closeModal;
+  document.getElementById('ai-config-btn').onclick = () => {
+    const cfg = getAiConfig();
+    const mode = cfg.aiMode || (cfg.proxyUrl ? 'proxy' : 'byok');
+    openModal('AI連携設定（自前キー／運営プロキシ切替）', `
+      <p class="text-xs opacity-70 leading-relaxed">ユーザー自身のAPIキー方式と、運営側がAI処理を肩代わりするプロキシ方式を切り替えられます。未設定でも内蔵お題エンジンが動作します。</p>
+      <div><label class="block text-xs font-bold mb-1">接続方式</label><select id="cfg-mode" class="w-full px-3 py-2 rounded-xl border border-slate-200 text-xs font-semibold"><option value="byok" ${mode==='byok'?'selected':''}>自前APIキー方式（ブラウザ内保存）</option><option value="proxy" ${mode==='proxy'?'selected':''}>運営AIプロキシ方式（APIキー不要）</option></select></div>
+      <div id="cfg-byok-box" class="${mode==='proxy'?'hidden':''}"><label class="block text-xs font-bold mb-1">Gemini APIキー</label><input id="cfg-key" type="password" value="${esc(cfg.apiKey || '')}" placeholder="AIza..." class="w-full px-3 py-2 rounded-xl border border-slate-200 text-xs" /></div>
+      <div id="cfg-proxy-box" class="${mode==='proxy'?'':'hidden'}"><label class="block text-xs font-bold mb-1">運営プロキシURL</label><input id="cfg-proxy" type="url" value="${esc(cfg.proxyUrl || '')}" placeholder="https://your-proxy.example/api/generate" class="w-full px-3 py-2 rounded-xl border border-slate-200 text-xs" /></div>
+      <div><label class="block text-xs font-bold mb-1">モデル名</label><input id="cfg-model" value="${esc(cfg.model || 'gemini-2.0-flash')}" class="w-full px-3 py-2 rounded-xl border border-slate-200 text-xs" /></div>
+      <div class="flex justify-end gap-2"><button id="cfg-clear" class="px-3 py-2 rounded-xl bg-rose-50 text-rose-600 text-xs font-bold">解除</button><button id="cfg-save" class="px-4 py-2 rounded-xl bg-violet-600 text-white text-xs font-bold">保存</button></div>
+    `);
+    document.getElementById('cfg-mode').onchange = (e) => {
+      const isP = e.target.value === 'proxy';
+      document.getElementById('cfg-byok-box').classList.toggle('hidden', isP);
+      document.getElementById('cfg-proxy-box').classList.toggle('hidden', !isP);
+    };
+    document.getElementById('cfg-save').onclick = () => {
+      const next = { aiMode: document.getElementById('cfg-mode').value, apiKey: document.getElementById('cfg-key').value.trim(), proxyUrl: document.getElementById('cfg-proxy').value.trim(), model: document.getElementById('cfg-model').value.trim() || 'gemini-2.0-flash' };
+      localStorage.setItem(AI_KEY, JSON.stringify(next)); updateAiBadge(); closeModal(); toast('AI設定を保存しました');
+    };
+    document.getElementById('cfg-clear').onclick = () => { localStorage.removeItem(AI_KEY); updateAiBadge(); closeModal(); toast('AI設定を解除しました'); };
+  };
+
+  document.getElementById('theme-btn').onclick = () => { ssmData.darkMode = !ssmData.darkMode; saveSSM(); document.body.classList.toggle('dark-mode', ssmData.darkMode); };
+  document.getElementById('proj-select').onchange = (e) => { ssmData.activeProjectId = e.target.value; saveSSM(); };
+
+  loadSSM();
+  rollAll();
+  renderFavs();
+
+  // --- 登場人物・属性バラしガチャ（個別ロック付き） ---
+  const ATTR_FIELDS = [
+    { key: 'gender', label: '性別・属性', pool: ['男性','女性','中性・アンドロジナス','性別不明・神秘系','人外・非人間','年齢／姿が変化する体質','双子・二人で一組'] },
+    { key: 'stance', label: '年齢層・立場', pool: ['学生（高校生・大学生）','若手・新米','ベテラン・師匠枠','王族・名家の令嬢／子息','追放者・異端児','組織の参謀・裏方','漂流者・旅人','名もなき市民・店主'] },
+    { key: 'personality', label: '性格', pool: ['冷徹・超理性派','明るく人懐っこい','慎重・心配性','豪快・姉御／兄貴肌','飄々として本心を見せない','生真面目・融通が利かない','皮肉屋だが面倒見がいい','無口・観察眼が鋭い','おっとり・マイペース','負けず嫌い・直情型'] },
+    { key: 'job', label: '職業・役割', pool: ['探偵・調査員','図書委員・司書','魔導士・錬金術師','暗殺者・工作員','医師・薬師','居酒屋／喫茶店主','宇宙飛行士・操縦士','新聞記者・ルポライター','考古学者・遺跡ハンター','護衛・騎士','芸人・吟遊詩人','プログラマー・技術者','神官・巫女','怪盗・運び屋','時計職人・修理屋','書道家・古文書鑑定士','調香師・花屋','飛行艇整備士','法医学者・監察医','図書館司書（禁書庫担当）'] },
+    { key: 'tone', label: '口調・一人称', pool: ['丁寧・敬語「私」','ぶっきらぼう「俺」','軽妙・お調子者「ボク」','古風・荘厳「我／余」','関西弁・方言「うち／ワイ」','お嬢様・気品「わたくし」','冷静な軍人調「当方／自分」','淡々・無感情「私（わたし）」','年下甘え系「オレ／アタシ」','皮肉屋・斜に構えた「俺様／こっち」','儚げ・詩的「ぼく／私」','早口オタク系「拙者／私」','淡々・事務的「当方／私」','挑発的・距離近め「あたし／君」'] },
+    { key: 'gap', label: 'ギャップ・秘密', pool: ['実は極度の甘党','壊滅的な方向音痴','過去を偽っている','記憶の一部が欠落している','動物や子どもに好かれやすい','極度の高所／雷恐怖症','誰も知らない借金・契約を背負う','料理の腕が破壊的','夜になると人格が少し変わる','誰かを探し続けている'] },
+    { key: 'relation', label: '相手との関係性・距離感', pool: ['幼馴染・腐れ縁','主従関係・護衛と主','師弟・尊敬と憧れ','宿敵・ライバル','共犯者・秘密を共有','契約上の相棒・偽装カップル','元相棒・気まずい再会','初対面・利害だけの一致','片想い・片方だけ知っている','異種族・価値観の隔たり'] }
+  ];
+  const CHAR_ATTR_KEY = 'ssm_pg_char_attrs_v1';
+  let charAttrs = { A: {}, B: {} };
+  let charAttrLocks = { A: {}, B: {} };
+  try {
+    const savedA = JSON.parse(localStorage.getItem(CHAR_ATTR_KEY) || 'null');
+    if (savedA && savedA.A && savedA.B) charAttrs = savedA;
+  } catch {}
+  function saveCharAttrs() {
+    try { localStorage.setItem(CHAR_ATTR_KEY, JSON.stringify(charAttrs)); } catch {}
+  }
+  function rollCharAttr(who, fieldKey) {
+    if (charAttrLocks[who][fieldKey]) return;
+    const f = ATTR_FIELDS.find(x => x.key === fieldKey);
+    if (!f) return;
+    charAttrs[who][fieldKey] = pick(f.pool);
+  }
+  function rollAllCharAttrs() {
+    ['A', 'B'].forEach(who => ATTR_FIELDS.forEach(f => rollCharAttr(who, f.key)));
+    saveCharAttrs();
+    renderCharAttrs();
+  }
+  function ensureCharAttrsInit() {
+    ['A', 'B'].forEach(who => {
+      ATTR_FIELDS.forEach(f => {
+        if (!charAttrs[who][f.key]) charAttrs[who][f.key] = pick(f.pool);
+      });
+    });
+    saveCharAttrs();
+  }
+  function buildCharSummary(who) {
+    const a = charAttrs[who];
+    return `${a.gender}／${a.stance}／${a.personality}／${a.job}（${a.tone}・${a.gap}）`;
+  }
+  function renderCharAttrs() {
+    const grid = document.getElementById('char-attr-grid');
+    if (!grid) return;
+    grid.innerHTML = ['A', 'B'].map(who => {
+      const accent = who === 'A' ? 'border-indigo-200 bg-indigo-50/40' : 'border-rose-200 bg-rose-50/40';
+      const titleCol = who === 'A' ? 'text-indigo-800' : 'text-rose-800';
+      const btnCol = who === 'A' ? 'bg-indigo-600 hover:bg-indigo-700' : 'bg-rose-600 hover:bg-rose-700';
+      return `
+        <div class="rounded-2xl border-2 ${accent} p-3.5 space-y-2.5">
+          <div class="flex flex-wrap items-center justify-between gap-2">
+            <div class="text-xs font-extrabold ${titleCol}">人物${who}${charAttrs[who]._name ? '：' + esc(charAttrs[who]._name) : ''} の属性パーツ</div>
+            <div class="flex gap-1 text-[11px] font-bold">
+              <button type="button" data-pick-favname="${who}" aria-label="名前ジェネレーターのお気に入りから人物${who}の名前を引用" class="px-2 py-1 rounded-lg bg-white border border-indigo-200 text-indigo-700 hover:bg-indigo-50">★ 名前引用</button>
+              <button type="button" data-aroll-who="${who}" aria-label="人物${who}の属性を再抽選" class="px-2 py-1 rounded-lg bg-white border border-slate-200 hover:bg-slate-50">🎲 ${who}再抽選</button>
+              <button type="button" data-send-ssm-char="${who}" aria-label="人物${who}をSSMへ新規キャラ登録" class="px-2 py-1 rounded-lg text-white ${btnCol}">SSMへ登録</button>
+            </div>
+          </div>
+          <div class="grid grid-cols-1 sm:grid-cols-2 gap-2">
+            ${ATTR_FIELDS.map(f => {
+              const isLk = !!charAttrLocks[who][f.key];
+              return `
+                <div class="p-2 rounded-xl bg-white border ${isLk ? 'border-amber-400' : 'border-slate-200'} space-y-1">
+                  <div class="flex items-center justify-between gap-1">
+                    <span class="text-[10px] font-bold opacity-65">${esc(f.label)}</span>
+                    <div class="flex gap-1">
+                      <button type="button" data-alock="${who}:${f.key}" aria-label="${esc(f.label)}をロック切替" class="px-1.5 py-0.5 rounded text-[10px] font-bold border ${isLk ? 'bg-amber-100 border-amber-300 text-amber-900' : 'bg-slate-50 border-slate-200 opacity-70'}">${isLk ? '🔒' : '🔓'}</button>
+                      <button type="button" data-aroll="${who}:${f.key}" aria-label="${esc(f.label)}を再抽選" class="px-1.5 py-0.5 rounded text-[10px] bg-slate-100 hover:bg-slate-200">🎲</button>
+                    </div>
+                  </div>
+                  <div class="text-xs font-bold text-slate-800 leading-snug">${esc(charAttrs[who][f.key] || '')}</div>
+                </div>
+              `;
+            }).join('')}
+          </div>
+        </div>
+      `;
+    }).join('');
+    grid.querySelectorAll('[data-alock]').forEach(b => b.onclick = () => {
+      const [who, fk] = b.dataset.alock.split(':');
+      charAttrLocks[who][fk] = !charAttrLocks[who][fk];
+      renderCharAttrs();
+    });
+    grid.querySelectorAll('[data-aroll]').forEach(b => b.onclick = () => {
+      const [who, fk] = b.dataset.aroll.split(':');
+      charAttrLocks[who][fk] = false;
+      rollCharAttr(who, fk);
+      saveCharAttrs();
+      renderCharAttrs();
+    });
+    grid.querySelectorAll('[data-aroll-who]').forEach(b => b.onclick = () => {
+      const who = b.dataset.arollWho;
+      ATTR_FIELDS.forEach(f => rollCharAttr(who, f.key));
+      saveCharAttrs();
+      renderCharAttrs();
+      toast(`人物${who}の属性を再抽選しました`);
+    });
+    grid.querySelectorAll('[data-pick-favname]').forEach(b => b.onclick = () => {
+      const who = b.dataset.pickFavname;
+      let favNames = [];
+      try { favNames = JSON.parse(localStorage.getItem('ssm_name_favs_v1') || '[]'); } catch {}
+      if (!favNames.length) {
+        openModal('名前ジェネレーターから引用', `<p class="text-xs opacity-75 leading-relaxed">まだ名前ジェネレーターのお気に入りが保存されていません。</p><a href="./name-generator.html" class="inline-block mt-2 px-4 py-2 rounded-xl bg-indigo-600 text-white text-xs font-bold">名前ジェネレーターを開く →</a>`);
+        return;
+      }
+      openModal(`人物${who}の名前をお気に入りから選択`, `<div class="grid grid-cols-1 sm:grid-cols-2 gap-1.5 max-h-64 overflow-y-auto">${favNames.map((it, idx) => {
+        const nm = typeof it === 'string' ? it : (it.full || it.name || '');
+        const sub = typeof it === 'object' ? (it.langLabel || it.lang || it.reading || '') : '';
+        return `<button type="button" data-fn-idx="${idx}" class="text-left px-3 py-2 rounded-xl border border-slate-200 hover:bg-indigo-50 hover:border-indigo-300 text-xs font-bold">${esc(nm)}${sub ? `<span class="block text-[10px] opacity-60 font-normal">${esc(sub)}</span>` : ''}</button>`;
+      }).join('')}</div>`);
+      document.querySelectorAll('[data-fn-idx]').forEach(btn => btn.onclick = () => {
+        const it = favNames[Number(btn.dataset.fnIdx)];
+        const nm = typeof it === 'string' ? it : (it.full || it.name || '');
+        charAttrs[who]._name = nm;
+        saveCharAttrs();
+        renderCharAttrs();
+        closeModal();
+        toast(`人物${who}に「${nm}」を設定しました`);
+      });
+    });
+    grid.querySelectorAll('[data-send-ssm-char]').forEach(b => b.onclick = () => {
+      const who = b.dataset.sendSsmChar;
+      const a = charAttrs[who];
+      const p = getProject();
+      if (!p) { toast('連携先SSMプロジェクトがありません'); return; }
+      if (!p.characters) p.characters = [];
+      const nm = a._name || `新規キャラ${who}（${a.job.split('・')[0]}）`;
+      p.characters.push({
+        id: 'c_' + Date.now(), name: nm, color: who === 'A' ? '#4f46e5' : '#e11d48', avatarUrl: '', template: 'novel', activeFormIdx: 0,
+        forms: [{ formName: '現在編', avatarUrl: '', age: a.stance, gender: a.gender, birthday: '', height: '', weight: '', bodyType: '', threeSizes: '', hairColor: '', eyeColor: '', hairStyle: '', outfit: '', atmosphere: a.personality, appearance: '', pronoun: '', tone: a.tone, personality: `${a.personality}／${a.gap}`, skill: a.job, ability: '', equipment: '', relationships: [], story: '', freeMemo: `お題ガチャ属性連携：${buildCharSummary(who)}`, custom: {} }]
+      });
+      saveSSM();
+      toast(`SSM「${p.name}」に ${nm} を追加しました`);
+    });
+  }
+  const _aRollAll = document.getElementById('attr-roll-all-btn');
+  if (_aRollAll) _aRollAll.onclick = () => { rollAllCharAttrs(); toast('人物属性を全抽選しました'); };
+  const _aUnlockAll = document.getElementById('attr-unlock-all-btn');
+  if (_aUnlockAll) _aUnlockAll.onclick = () => { charAttrLocks = { A: {}, B: {} }; renderCharAttrs(); toast('属性ロックをすべて解除しました'); };
+  const _aApply = document.getElementById('attr-apply-btn');
+  if (_aApply) _aApply.onclick = () => {
+    current.charA = buildCharSummary('A');
+    current.charB = buildCharSummary('B');
+    renderSlots(true);
+    buildLocalPlot();
+    toast('属性バラしガチャの結果をお題A/Bと起承転結へ反映しました');
+  };
+  ensureCharAttrsInit();
+  renderCharAttrs();
+
+  if (window.lucide) lucide.createIcons();
+  </script>
+
+<!-- SSM_STORAGE_HUD -->
+<div id="ssm-storage-hud" class="no-print fixed bottom-3 left-3 z-40 text-[11px] font-sans" style="max-width:260px;">
+  <style>
+    @media print { #ssm-storage-hud { display: none !important; } }
+    #ssm-storage-panel { box-shadow: 0 10px 25px rgba(15,23,42,.14); }
+  </style>
+  <button id="ssm-storage-toggle" type="button" aria-label="保存容量とバックアップ状況を開く" class="flex items-center gap-1.5 px-2.5 py-1.5 rounded-full bg-white/95 border border-slate-200 text-slate-700 shadow-sm hover:bg-slate-50 transition">
+    <span id="ssm-storage-dot" class="inline-block w-2 h-2 rounded-full bg-emerald-500"></span>
+    <span id="ssm-storage-label" class="font-bold tabular-nums">保存容量 --</span>
+    <span id="ssm-backup-badge" class="hidden px-1.5 py-0.5 rounded-full bg-amber-100 text-amber-800 text-[10px] font-bold">要バックアップ</span>
+  </button>
+  <div id="ssm-storage-panel" class="hidden mt-1.5 p-3 rounded-2xl bg-white border border-slate-200 text-slate-700 space-y-2">
+    <div class="flex items-center justify-between gap-2">
+      <span class="font-extrabold text-xs">保存容量（目安 5MB）</span>
+      <button id="ssm-storage-close" type="button" aria-label="保存容量パネルを閉じる" class="text-slate-400 hover:text-slate-700 text-xs font-bold px-1">✕</button>
+    </div>
+    <div class="w-full h-2 rounded-full bg-slate-100 overflow-hidden">
+      <div id="ssm-storage-bar" class="h-full bg-emerald-500 transition-all" style="width:0%"></div>
+    </div>
+    <div class="flex justify-between text-[10px] text-slate-500 tabular-nums">
+      <span id="ssm-storage-detail">合計: -- KB</span>
+      <span id="ssm-storage-ssm">SSM: -- KB</span>
+    </div>
+    <div id="ssm-backup-info" class="text-[10px] text-slate-500">最終バックアップ: 未実施</div>
+    <div class="flex gap-1.5">
+      <button id="ssm-backup-export" type="button" aria-label="全データをJSONバックアップ保存" class="flex-1 px-2.5 py-1.5 rounded-xl bg-slate-900 text-white font-bold text-[10px] hover:bg-slate-800">JSONバックアップ保存</button>
+    </div>
+  </div>
+</div>
+<script>
+(function(){
+  const QUOTA_BYTES = 5 * 1024 * 1024;
+  const BACKUP_KEY = 'ssm_last_backup_at';
+  function calcBytes() {
+    let total = 0, ssmBytes = 0;
+    try {
+      for (let i = 0; i < localStorage.length; i++) {
+        const k = localStorage.key(i) || '';
+        const v = localStorage.getItem(k) || '';
+        const sz = (k.length + v.length) * 2;
+        total += sz;
+        if (k === 'ssm_creator_studio_v3') ssmBytes = sz;
+      }
+    } catch {}
+    return { total, ssmBytes };
+  }
+  function updateHud() {
+    const { total, ssmBytes } = calcBytes();
+    const pct = Math.min(100, (total / QUOTA_BYTES) * 100);
+    const totalKb = (total / 1024).toFixed(1);
+    const ssmKb = (ssmBytes / 1024).toFixed(1);
+    const totalMb = (total / (1024 * 1024)).toFixed(2);
+    const lbl = document.getElementById('ssm-storage-label');
+    const bar = document.getElementById('ssm-storage-bar');
+    const dot = document.getElementById('ssm-storage-dot');
+    const det = document.getElementById('ssm-storage-detail');
+    const ssmEl = document.getElementById('ssm-storage-ssm');
+    const bBadge = document.getElementById('ssm-backup-badge');
+    const bInfo = document.getElementById('ssm-backup-info');
+    if (!lbl || !bar) return;
+    lbl.textContent = `容量 ${totalMb}MB (${pct.toFixed(0)}%)`;
+    bar.style.width = `${Math.max(2, pct).toFixed(1)}%`;
+    det.textContent = `合計: ${totalKb} KB`;
+    ssmEl.textContent = `SSM: ${ssmKb} KB`;
+    const colorCls = pct >= 80 ? 'bg-rose-500' : (pct >= 60 ? 'bg-amber-500' : 'bg-emerald-500');
+    bar.className = `h-full transition-all ${colorCls}`;
+    dot.className = `inline-block w-2 h-2 rounded-full ${colorCls}`;
+    let last = '';
+    let needBackup = false;
+    try {
+      last = localStorage.getItem(BACKUP_KEY) || '';
+      if (!last) { needBackup = ssmBytes > 1024; }
+      else {
+        const diffDays = (Date.now() - Number(last)) / (1000 * 60 * 60 * 24);
+        if (diffDays >= 7) needBackup = true;
+      }
+    } catch {}
+    if (bInfo) {
+      bInfo.textContent = last
+        ? `最終バックアップ: ${new Date(Number(last)).toLocaleDateString('ja-JP')}`
+        : '最終バックアップ: 未実施（7日毎の保存を推奨）';
+    }
+    if (bBadge) bBadge.classList.toggle('hidden', !needBackup);
+  }
+  const toggle = document.getElementById('ssm-storage-toggle');
+  const panel = document.getElementById('ssm-storage-panel');
+  const closeBtn = document.getElementById('ssm-storage-close');
+  const expBtn = document.getElementById('ssm-backup-export');
+  if (toggle && panel) {
+    toggle.addEventListener('click', () => { updateHud(); panel.classList.toggle('hidden'); });
+  }
+  if (closeBtn && panel) closeBtn.addEventListener('click', () => panel.classList.add('hidden'));
+  if (expBtn) {
+    expBtn.addEventListener('click', () => {
+      try {
+        const payload = {};
+        for (let i = 0; i < localStorage.length; i++) {
+          const k = localStorage.key(i);
+          if (k && k.startsWith('ssm_')) payload[k] = localStorage.getItem(k);
+        }
+        const blob = new Blob([JSON.stringify(payload, null, 2)], { type: 'application/json;charset=utf-8' });
+        const d = new Date();
+        const stamp = `${d.getFullYear()}${String(d.getMonth()+1).padStart(2,'0')}${String(d.getDate()).padStart(2,'0')}`;
+        const a = document.createElement('a');
+        a.href = URL.createObjectURL(blob);
+        a.download = `ssm_backup_${stamp}.json`;
+        a.click();
+        setTimeout(() => URL.revokeObjectURL(a.href), 1000);
+        localStorage.setItem(BACKUP_KEY, String(Date.now()));
+        updateHud();
+      } catch {}
+    });
+  }
+  updateHud();
+  setInterval(updateHud, 15000);
+})();
+</script>
+<script src="./ssm-snapshots.js" defer></script>
+</body>
+</html>

@@ -1,0 +1,1143 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>名前ジェネレーター ― SSM連携ツール</title>
+  <script src="https://cdn.tailwindcss.com/3.4.17"></script>
+  <script src="https://unpkg.com/lucide@0.460.0/dist/umd/lucide.min.js"></script>
+  <style>
+    @import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Noto+Sans+JP:wght@400;500;600;700;800&display=swap');
+    body { font-family: 'Inter', 'Noto Sans JP', sans-serif; background: #f8fafc; color: #0f172a; }
+    body.dark-mode { background: #020617; color: #f1f5f9; }
+    body.dark-mode .card, body.dark-mode header, body.dark-mode footer { background: #0f172a !important; border-color: #1e293b !important; color: #f1f5f9 !important; }
+    body.dark-mode .sub-panel { background: #1e293b !important; border-color: #334155 !important; }
+    body.dark-mode input, body.dark-mode select, body.dark-mode textarea { background: #020617 !important; border-color: #334155 !important; color: #f1f5f9 !important; }
+  </style>
+  <link rel="manifest" href="./manifest.json" />
+</head>
+<body class="min-h-screen flex flex-col">
+  <div id="toast" class="fixed bottom-4 right-4 z-50 flex flex-col gap-2 pointer-events-none"></div>
+
+  <header class="bg-white border-b border-slate-200 sticky top-0 z-30">
+    <div class="max-w-7xl mx-auto px-3 sm:px-4 h-14 flex items-center justify-between gap-2">
+      <div class="flex items-center gap-2 min-w-0">
+        <a href="./ssm.html" class="flex items-center gap-2 shrink-0">
+          <div class="w-8 h-8 rounded-xl bg-gradient-to-br from-indigo-600 to-violet-600 text-white flex items-center justify-center font-bold text-sm">S</div>
+          <span class="font-bold text-sm whitespace-nowrap">SSM <span class="hidden sm:inline text-xs font-normal opacity-70">― 名前ジェネレーター</span></span>
+        </a>
+        <nav class="hidden lg:flex items-center gap-1 ml-2 bg-slate-100 sub-panel p-1 rounded-xl text-xs font-semibold">
+          <a href="./ssm.html" class="px-2.5 py-1 rounded-lg hover:bg-white/70 whitespace-nowrap">主サイト</a>
+          <a href="./name-generator.html" class="px-2.5 py-1 rounded-lg bg-indigo-600 text-white whitespace-nowrap">名前生成</a>
+          <a href="./appearance-guide.html" class="px-2.5 py-1 rounded-lg hover:bg-white/70 whitespace-nowrap">見た目まとめ＋診断</a>
+          <a href="./manuscript-editor.html" class="px-2.5 py-1 rounded-lg hover:bg-white/70 whitespace-nowrap">原稿用紙</a>
+          <a href="./prompt-gacha.html" class="px-2.5 py-1 rounded-lg hover:bg-white/70 whitespace-nowrap">お題ガチャ</a>
+        </nav>
+      </div>
+      <div class="flex items-center gap-1.5 shrink-0">
+        <select id="proj-select" aria-label="連携先SSMプロジェクト" class="text-xs font-semibold bg-slate-50 border border-slate-200 rounded-xl px-2 py-1.5 max-w-[140px] truncate" title="連携先SSMプロジェクト"></select>
+        <button id="ai-config-btn" aria-label="AI設定を開く" class="px-2.5 py-1.5 rounded-xl bg-violet-50 border border-violet-200 text-violet-700 text-xs font-bold whitespace-nowrap">AI設定</button>
+        <button id="theme-btn" class="p-1.5 rounded-xl bg-white border border-slate-200 text-xs" title="テーマ切替" aria-label="テーマ切替">🌙</button>
+      </div>
+    </div>
+    <div class="lg:hidden flex items-center gap-1 px-2 py-1 bg-slate-50 sub-panel border-t border-slate-100 overflow-x-auto text-[11px] font-semibold">
+      <a href="./ssm.html" class="px-2.5 py-1 rounded-lg shrink-0 whitespace-nowrap">主サイト</a>
+      <a href="./name-generator.html" class="px-2.5 py-1 rounded-lg bg-indigo-600 text-white shrink-0 whitespace-nowrap">名前生成</a>
+      <a href="./appearance-guide.html" class="px-2.5 py-1 rounded-lg shrink-0 whitespace-nowrap">見た目まとめ＋診断</a>
+      <a href="./manuscript-editor.html" class="px-2.5 py-1 rounded-lg shrink-0 whitespace-nowrap">原稿用紙</a>
+      <a href="./prompt-gacha.html" class="px-2.5 py-1 rounded-lg shrink-0 whitespace-nowrap">お題ガチャ</a>
+    </div>
+  </header>
+
+  <main class="flex-1 max-w-6xl w-full mx-auto px-4 py-6 space-y-5">
+    <div class="flex flex-wrap items-end justify-between gap-3">
+      <div>
+        <h1 class="text-2xl font-extrabold tracking-tight">名前ジェネレーター</h1>
+        <p class="text-xs opacity-70 mt-1">性別・属性・響き・言語（語形）からキャラ名・組織名をランダム生成。ワンクリックで主サイトSSMのキャラ／組織へ追加できます。</p>
+        <p id="dict-stats-badge" class="text-[11px] font-bold text-indigo-600 mt-1"></p>
+      </div>
+      <div class="flex bg-white card p-1 rounded-xl border border-slate-200 text-xs font-bold">
+        <button data-mode="char" class="mode-btn px-3.5 py-1.5 rounded-lg bg-indigo-600 text-white">キャラクター名</button>
+        <button data-mode="org" class="mode-btn px-3.5 py-1.5 rounded-lg opacity-70">組織・部隊名</button>
+      </div>
+    </div>
+
+    <!-- AI Quick Fill -->
+    <div class="card bg-gradient-to-r from-violet-50 to-indigo-50 border border-violet-200 rounded-2xl p-4 space-y-2.5">
+      <div class="flex items-center justify-between gap-2">
+        <span class="text-xs font-extrabold text-violet-900">✨ AIおまかせ要望入力（ざっくり書くだけで自動生成）</span>
+        <span id="ai-mode-badge" class="text-[10px] font-bold px-2 py-0.5 rounded-full bg-white text-violet-700 border border-violet-200">内蔵辞書エンジン</span>
+      </div>
+      <div class="flex flex-col sm:flex-row gap-2">
+        <input id="ai-prompt" type="text" placeholder="例：冷徹だけど優しい銀髪の女騎士 / 古代遺跡を守る謎の秘密結社 / 大正ロマン風の探偵青年" class="flex-1 px-3 py-2 rounded-xl border border-violet-200 bg-white text-sm" />
+        <button id="ai-gen-btn" class="px-4 py-2 rounded-xl bg-violet-600 hover:bg-violet-700 text-white text-xs font-bold whitespace-nowrap">要望から生成</button>
+      </div>
+    </div>
+
+    <!-- Controls -->
+    <div class="card bg-white border border-slate-200 rounded-2xl p-5 grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-3">
+      <div id="gender-wrap">
+        <label class="block text-[11px] font-bold opacity-70 mb-1">性別</label>
+        <select id="opt-gender" class="w-full px-3 py-2 rounded-xl border border-slate-200 text-sm">
+          <option value="any">指定なし</option>
+          <option value="male">男性</option>
+          <option value="female">女性</option>
+          <option value="neutral">中性・不詳</option>
+        </select>
+      </div>
+      <div>
+        <label class="block text-[11px] font-bold opacity-70 mb-1">属性・雰囲気</label>
+        <select id="opt-attr" class="w-full px-3 py-2 rounded-xl border border-slate-200 text-sm">
+          <option value="any">おまかせ</option>
+          <option value="cool">クール・知的</option>
+          <option value="bright">明るい・王道</option>
+          <option value="dark">ダーク・ミステリアス</option>
+          <option value="noble">高貴・エレガント</option>
+          <option value="wild">ワイルド・力強い</option>
+          <option value="cute">可愛い・柔らかい</option>
+        </select>
+      </div>
+      <div>
+        <label class="block text-[11px] font-bold opacity-70 mb-1">響き（語感）</label>
+        <select id="opt-sound" class="w-full px-3 py-2 rounded-xl border border-slate-200 text-sm">
+          <option value="any">おまかせ</option>
+          <option value="sharp">鋭い・硬質</option>
+          <option value="soft">優しい・母音豊か</option>
+          <option value="short">短い（2〜3音）</option>
+          <option value="long">重厚・長め</option>
+        </select>
+      </div>
+      <div>
+        <label class="block text-[11px] font-bold opacity-70 mb-1">言語（語形）</label>
+        <select id="opt-lang" class="w-full px-3 py-2 rounded-xl border border-slate-200 text-sm">
+          <option value="jp">日本語（和風・現代）</option>
+          <option value="west">英語・西洋風</option>
+          <option value="fantasy">ファンタジー・造語</option>
+          <option value="east">中華・東洋風</option>
+          <option value="nordic">北欧・神話風</option>
+          <option value="sf">SF・コードネーム</option>
+          <option value="fr">フランス・欧州ロマン風</option>
+          <option value="es">スペイン・ラテン風</option>
+          <option value="arab">アラビア・砂漠幻想風</option>
+          <option value="greek">ギリシャ・神話・古典風</option>
+          <option value="de">ドイツ・中欧風</option>
+          <option value="kr">韓国・現代／時代風</option>
+          <option value="it">イタリア・地中海風</option>
+          <option value="ru">ロシア・スラブ風</option>
+          <option value="celt">ケルト・妖精／神話風</option>
+          <option value="pt">ポルトガル・南欧／大航海風</option>
+          <option value="nl">オランダ・低地諸国風</option>
+          <option value="tr">トルコ・アナトリア風</option>
+          <option value="pl">ポーランド・西スラヴ風</option>
+          <option value="in">インド・サンスクリット風</option>
+          <option value="hu">ハンガリー・マジャル風</option>
+          <option value="fi">フィンランド・ウラル風</option>
+          <option value="vn">ベトナム・東南アジア風</option>
+          <option value="th">タイ・東南アジア風</option>
+          <option value="id">インドネシア・マレー風</option>
+          <option value="az">アステカ・中南米神話風</option>
+          <option value="sw">スワヒリ・東アフリカ風</option>
+          <option value="ir">ペルシャ・イラン古語風</option>
+          <option value="mn">モンゴル・草原騎馬風</option>
+          <option value="he">ヘブライ・古代セム風</option>
+        </select>
+      </div>
+      <div class="flex items-end gap-1.5 flex-wrap sm:flex-nowrap">
+        <select id="opt-name-part" aria-label="生成する名前の形式" class="px-2 py-2 rounded-xl border border-slate-200 text-xs font-bold bg-indigo-50/60 text-indigo-900">
+          <option value="full" selected>苗字＋名前</option>
+          <option value="surname">苗字単体</option>
+          <option value="given">名前単体</option>
+        </select>
+        <select id="opt-count" aria-label="生成件数" class="w-18 px-2 py-2 rounded-xl border border-slate-200 text-xs">
+          <option value="8">8件</option>
+          <option value="12" selected>12件</option>
+          <option value="20">20件</option>
+        </select>
+        <button id="gen-btn" class="flex-1 py-2.5 px-3 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-bold shadow-xs">生成する</button>
+      </div>
+    </div>
+
+    <div class="flex flex-wrap items-center justify-between gap-2 text-xs px-1">
+      <label class="inline-flex items-center gap-1.5 font-bold opacity-85 cursor-pointer select-none">
+        <input id="opt-meaning-only" type="checkbox" class="rounded accent-indigo-600" />
+        <span>意味・由来付きの名前のみ優先表示</span>
+      </label>
+      <div class="flex items-center gap-2 flex-wrap">
+        <input id="meaning-search-input" type="search" placeholder="意味で逆引き（例：光・星・守護・花）" aria-label="意味キーワードで逆引き検索" class="px-2.5 py-1 rounded-lg border border-indigo-200 bg-white text-xs w-52 focus:outline-none focus:ring-2 focus:ring-indigo-300" />
+        <button id="meaning-search-btn" type="button" class="px-2.5 py-1 rounded-lg bg-indigo-100 text-indigo-800 font-bold hover:bg-indigo-200">逆引き</button>
+        <span id="meaning-count-badge" class="text-[11px] font-bold text-indigo-600"></span>
+      </div>
+    </div>
+    <!-- Results -->
+    <div id="results" class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-3"></div>
+
+    <!-- Favorites -->
+    <div class="card bg-white border border-slate-200 rounded-2xl p-5 space-y-3">
+      <div class="flex items-center justify-between">
+        <h2 class="font-bold text-sm">お気に入り候補 (<span id="fav-count">0</span>)</h2>
+        <button id="fav-clear" class="text-xs font-bold text-rose-500 hover:underline">すべてクリア</button>
+      </div>
+      <div id="fav-list" class="flex flex-wrap gap-2 text-xs"></div>
+    </div>
+  </main>
+
+  <footer class="bg-white border-t border-slate-200 py-4 text-center text-xs opacity-60">
+    © 2026 SSM－ススム（創作支援サイト）
+  </footer>
+
+  <!-- Modal -->
+  <div id="modal-bg" class="fixed inset-0 bg-slate-900/50 z-50 hidden items-center justify-center p-4">
+    <div class="card bg-white rounded-2xl max-w-md w-full p-5 space-y-3 border border-slate-200 shadow-2xl">
+      <div class="flex items-center justify-between"><h3 id="modal-title" class="font-bold text-base"></h3><button id="modal-close" class="text-slate-400 hover:text-slate-700 text-lg font-bold">×</button></div>
+      <div id="modal-body" class="space-y-3 text-sm"></div>
+    </div>
+  </div>
+
+  <script>
+  const SSM_KEY = 'ssm_creator_studio_v3';
+  const AI_KEY = 'ssm_ai_config_v1';
+  const FAV_KEY = 'ssm_name_favs_v1';
+
+  const esc = s => String(s ?? '').replace(/[&<>"']/g, m => ({ '&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;' }[m]));
+  const pick = arr => arr[Math.floor(Math.random() * arr.length)];
+
+  let ssmData = { activeProjectId: null, darkMode: false, projects: [] };
+  let mode = 'char';
+  let favs = [];
+
+  function toast(msg) {
+    const el = document.createElement('div');
+    el.className = 'px-4 py-2.5 rounded-xl bg-slate-900 text-white text-xs font-bold shadow-lg';
+    el.textContent = msg;
+    document.getElementById('toast').appendChild(el);
+    setTimeout(() => el.remove(), 2600);
+  }
+
+  function loadSSM() {
+    try {
+      const raw = localStorage.getItem(SSM_KEY);
+      if (raw) {
+        const parsed = JSON.parse(raw);
+        if (parsed && Array.isArray(parsed.projects)) ssmData = parsed;
+      }
+      favs = JSON.parse(localStorage.getItem(FAV_KEY) || '[]');
+    } catch {}
+    document.body.classList.toggle('dark-mode', !!ssmData.darkMode);
+    const sel = document.getElementById('proj-select');
+    if (!ssmData.projects.length) {
+      sel.innerHTML = `<option value="">SSM未作成（新規作成）</option>`;
+    } else {
+      sel.innerHTML = ssmData.projects.map(p => `<option value="${esc(p.id)}" ${p.id === ssmData.activeProjectId ? 'selected' : ''}>${esc(p.name)}</option>`).join('');
+    }
+    updateAiBadge();
+    renderFavs();
+  }
+
+  function saveSSM() {
+    try { localStorage.setItem(SSM_KEY, JSON.stringify(ssmData)); } catch {}
+  }
+
+  function getActiveProj() {
+    const id = document.getElementById('proj-select').value || ssmData.activeProjectId;
+    let p = ssmData.projects.find(x => x.id === id) || ssmData.projects[0];
+    if (!p) {
+      p = {
+        id: 'proj_' + Date.now(), name: '名前生成からの作品', characters: [], deepRelations: [],
+        org: { nodes: [], links: [], history: [], roster: [], layoutDir: 'vertical', vp: { x: 24, y: 24, scale: 1 } },
+        mapData: { objects: [], routes: [], groups: [], charTokens: [] },
+        plot: { overalls: [{ id: 'ov1', title: 'メインプロット', ki: '', sho: '', ten: '', ketsu: '' }], activeOverallIdx: 0, parts: [], standaloneChapters: [], standaloneEpisodes: [], foreshadowings: [] },
+        userDict: [], glossary: [], magicSystem: { vp: { x: 30, y: 30, scale: 1 }, nodes: [], links: [] }, timelineEvents: []
+      };
+      ssmData.projects.push(p);
+      ssmData.activeProjectId = p.id;
+      saveSSM();
+    }
+    return p;
+  }
+
+  function getAiConfig() {
+    try { return JSON.parse(localStorage.getItem(AI_KEY) || '{}'); } catch { return {}; }
+  }
+  function updateAiBadge() {
+    const cfg = getAiConfig();
+    const el = document.getElementById('ai-mode-badge');
+    if (!el) return;
+    if (cfg.aiMode === 'proxy' && cfg.proxyUrl) el.textContent = '運営AIプロキシ連携中';
+    else if (cfg.apiKey) el.textContent = `Gemini API連携中 (${cfg.model || 'gemini-2.0-flash'})`;
+    else el.textContent = '内蔵辞書エンジン';
+  }
+
+  async function callGemini(promptText) {
+    const cfg = getAiConfig();
+    if (cfg.aiMode === 'proxy' && cfg.proxyUrl) {
+      const pres = await fetch(cfg.proxyUrl, {
+        method: 'POST', headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ prompt: promptText, model: cfg.model || 'gemini-2.0-flash', source: 'name-generator' })
+      });
+      if (!pres.ok) throw new Error('Proxy HTTP ' + pres.status);
+      const pdata = await pres.json();
+      return pdata?.text || pdata?.candidates?.[0]?.content?.parts?.[0]?.text || '';
+    }
+    if (!cfg.apiKey) return null;
+    const model = cfg.model || 'gemini-2.0-flash';
+    const url = `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(model)}:generateContent?key=${encodeURIComponent(cfg.apiKey)}`;
+    const res = await fetch(url, {
+      method: 'POST', headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ contents: [{ parts: [{ text: promptText }] }] })
+    });
+    if (!res.ok) throw new Error('APIエラー');
+    const data = await res.json();
+    return data.candidates?.[0]?.content?.parts?.[0]?.text || '';
+  }
+
+  const DICT = {
+    jp: {
+      surnames: ['黒川','白鷺','神楽','天野','桐生','東雲','柊','朝霧','月影','九条','冴島','逢坂','雨宮','霜月','雪村','紅林','宵待','久遠','御堂','桜庭','蒼井','水無月','藤堂','鷹司','如月','八雲','霧島','綾瀬','鳴海','氷室','結城','高梨','一ノ瀬','月城','紫藤','黒崎'],
+      male: ['蓮','蒼真','悠斗','颯太','圭吾','諒','朔','暁','湊','律','透','慎','陽翔','悠真','怜','響','凪','剣悟','耀','徹'],
+      female: ['紬','澪','琴音','桜','雫','結衣','陽菜','凛','美月','紗季','楓','詩織','彩花','瑠璃','遥','栞','凪沙','雪奈','灯','翠'],
+      neutral: ['朔','凪','怜','響','光','空','翼','遥','湊','楓','律','葵','蛍','梢','瞬','千尋','晶']
+    },
+    west: {
+      surnames: ['Ashford','Blackwood','Vance','Sterling','Hawthorne','Mercer','Cross','Valen','Sinclair','Kensington','Winter','Redgrave','Whitaker','Lockhart','Hayes','Grayson','Alder','Bramwell','Caldwell','Donovan','Ellington','Fairchild'],
+      male: ['Arthur','Julian','Felix','Victor','Liam','Damian','Leo','Caleb','Owen','Noah','Lucas','Adrian','Miles','Theo','Dante','Silas'],
+      female: ['Claire','Elena','Sophia','Iris','Clara','Evelyn','Alice','Nora','Hazel','Lyra','Violet','Celeste','Sylvia','Grace','Helena','Freya'],
+      neutral: ['Robin','Quinn','Sage','Rowan','Eden','Jules','Avery','River','Morgan','Soren','Kieran']
+    },
+    fantasy: {
+      surnames: ['ヴァルキア','エルドラン','ゼフィロス','ノクスフォール','アストレア','カルヴァス','リヴェリア','アルカディア','セレステア','グランディール','フェルメナ','アルテミス','クロノス','ルミナス','アヴァロン','シルヴァリオン'],
+      male: ['レオンハルト','シオン','アレン','ギルバート','セドリック','ルシアン','カイン','ゼクス','ノア','エリアス','バルド','レイヴン'],
+      female: ['エリス','セレスティア','リリアナ','フィオナ','ミレイユ','アリア','ソフィア','ユイナ','ルナリア','アイリス','クラリス','メルティア'],
+      neutral: ['アステル','ルーク','ユアン','ミカ','レイ','ノエル','セツナ','クオン','シエル','ソラ']
+    },
+    east: {
+      surnames: ['李','王','林','陳','張','白','黒','蘇','陸','沈','葉','蕭','顧','趙','花','龍','藍','柳','謝','唐','魏'],
+      male: ['雲深','明軒','蒼穹','飛龍','凌風','玄武','天涯','修遠','景行','子龍','景明','耀光'],
+      female: ['鈴蘭','月華','翠蓮','美玲','紅梅','小雪','幽蘭','明月','清音','碧水','玉燕','紫霞'],
+      neutral: ['青嵐','明玉','悠然','白羽','蒼月','秋水','寒霜','微光']
+    },
+    nordic: {
+      surnames: ['ウルヴソン','エイリクソン','フロストヴェイル','スコール','アイゼンハルト','ストームブロッド','ウィンターホールド'],
+      male: ['ビョルン','シグルト','ラグナル','トール','エイリク','ソーレン','フェンリル','グンナル','ハルヴォル','イヴァール'],
+      female: ['フレイヤ','アストリッド','イングリッド','シグリド','ヒルダ','ソルヴェイグ','ルナ','ヘルガ','カーリ','シグネ','マグヌス','トールディス'],
+      neutral: ['ヨルン','スカディ','ロキ','ヴィーザル','アルフ','ソル','エーギル']
+    },
+    sf: {
+      surnames: ['Unit-07','Sector-9','Vektor','Kestrel','Chronos','Aegis','Nexus','Cyber','Zero','Nova','Helios','Orion'],
+      male: ['KAI-4','ZERO','REX','NOVA','ION','JAX','VEX','AXEL','CYBER-9','NEO','ECHO'],
+      female: ['LYRA-2','ARIA','NOVA-7','VEGA','MIRA','IRIS-0','ZOE','SORA-X','LUNA','NINA'],
+      neutral: ['ECHO','PULSE','ZENITH','CIPHER','FLUX','VERTEX','OMEN','SYNTH','NEXUS','ATLAS','DRIFT']
+    },
+    fr: {
+      surnames: ['デュボワ','ローラン','モロー','ベルナール','ルフェーヴル','ロシュフォール','ヴァロワ','ド・ラ・クロワ','ボーモン','クレマン','フォントネ','ドラクロワ','ルノワール','ド・ゴール','カステル'],
+      male: ['アンリ','ジュリアン','ルイ','エティエンヌ','セバスチャン','マテオ','リュカ','テオ','ガブリエル','アルマン','クレマン','マルセル'],
+      female: ['カミーユ','マルゴ','セリーヌ','アメリ','クレール','オデット','ジョゼフィーヌ','シャルロット','エレーヌ','リリー','ヴィクトワール','ノエミ'],
+      neutral: ['ルネ','ドミニク','アルマ','サシャ','クロード','ローレル','ノア','ルー','エデン']
+    },
+    es: {
+      surnames: ['ロドリゲス','マルティネス','フェルナンデス','バルガス','ナバロ','カスティーリョ','ベガ','モラレス','シルバ','メンドーサ','セゴビア','リベラ','セルバンテス','コルテス','エストラーダ'],
+      male: ['アレハンドロ','ディエゴ','マテオ','サンティアゴ','カルロス','ラファエル','ハビエル','ルイス','マルコ','エミリオ','アドリアン','イグナシオ'],
+      female: ['イサベル','ソフィア','カルメン','ルシア','エレナ','ヴァレンティナ','クララ','マリソル','ベアトリス','フリア','パロマ','イネス'],
+      neutral: ['アリエル','クルス','ソル','リノ','サントス','エデン','パス','ダリオ']
+    },
+    arab: {
+      surnames: ['アル＝マンスール','アル＝ハキーム','アル＝ファルーク','アル＝カーディル','アル＝ヌール','イブン・ラーシド','アル＝ザフラー','アル＝サファル'],
+      male: ['タリク','ハリド','ユーヌス','サミール','ファリド','ナジル','ザイド','オマル','アミン','マリク','ラシード','イドリース'],
+      female: ['ライラ','アミナ','ヤスミン','ファティマ','ザーラ','サミア','ヌール','シャキーラ','マルヤム','ナディア','ハニーヤ','ダリア'],
+      neutral: ['ヌール','サラム','シハーブ','バハール','アマル','ファジュル','リマール']
+    },
+    fr: {
+      surnames: [
+        ['デュモン','山の（仏語）・高台の家系'],
+        ['ボーモン','美しい山（仏語）・気品ある荘園']
+      ],
+      male: [
+        ['リュカ','光をもたらす者（ラテン語Lux由来）'],
+        ['ジュリアン','若々しい・柔らかな（ラテン語由来）']
+      ],
+      female: [
+        ['セリーヌ','天上の・月の女神（ラテン語由来）']
+      ]
+    },
+    es: {
+      surnames: [
+        ['カスティージョ','城（西語）・堅牢な家柄']
+      ],
+      male: [
+        ['マテオ','神の賜物（ヘブライ語由来）'],
+        ['サンティアゴ','聖ヤコブに由来・巡礼の導き手']
+      ],
+      female: [
+        ['ルシア','光・夜明け生まれ（ラテン語由来）'],
+        ['ソレア','孤独・フラメンコの哀愁ある響き']
+      ]
+    },
+    de: {
+      surnames: [
+        ['リヒテンシュタイン','明るい石・光り輝く岩城']
+      ],
+      male: [
+        ['フリードリヒ','平和の統治者（古高ドイツ語）'],
+        ['レオンハルト','獅子のように勇敢（古高ドイツ語）']
+      ],
+      female: [
+        ['アーデルハイト','高貴な性質・気品ある存在'],
+        ['イーリス','虹・希望の架け橋']
+      ]
+    },
+    arab: {
+      surnames: [
+        ['アル・ハキーム','賢者・真理を知る者']
+      ],
+      male: [
+        ['タリク','明けの明星・扉を叩く者'],
+        ['ハリド','永遠・不滅']
+      ],
+      female: [
+        ['ライラ','夜・静謐な夜の美'],
+        ['ヤスミン','ジャスミン・香り高き純潔']
+      ]
+    },
+    celt: {
+      male: [
+        ['エイダン','小さな炎・情熱の灯'],
+        ['ローナン','小さなアザラシ・海の精霊の加護']
+      ],
+      female: [
+        ['フィオナ','白く清らか・公正（ゲール語）'],
+        ['シボーン','神は慈悲深い（アイルランド語）']
+      ]
+    },
+    kr: {
+      surnames: [
+        ['ソ（徐）','静かに歩む・穏やかな徳']
+      ],
+      male: [
+        ['ドユン（道允）','道を許す・正しい歩みと調和']
+      ],
+      female: [
+        ['ソヨン（瑞妍）','吉兆と美しさ・澄んだ気品'],
+        ['ハユン（夏允）','夏の輝きと誠実さ']
+      ]
+    },
+    it: {
+      surnames: [
+        ['コンティ','伯爵（伊語）・名門貴族の家系']
+      ],
+      male: [
+        ['ロレンツォ','月桂樹の冠・栄光ある者（ラテン語由来）'],
+        ['マッテオ','神の贈り物（ヘブライ語由来）']
+      ],
+      female: [
+        ['キアラ','明るく澄んだ光・清純'],
+        ['ベアトリーチェ','幸福をもたらす者・導く女性']
+      ]
+    },
+    ru: {
+      surnames: [
+        ['モロゾフ','霜・厳冬に負けない強さ']
+      ],
+      male: [
+        ['アレクセイ','守護者・人々を助ける者'],
+        ['ドミトリー','大地と豊穣の女神に捧げられた者']
+      ],
+      female: [
+        ['アナスタシア','復活・再生（ギリシャ語由来）'],
+        ['エレーナ','松明の光・輝く者']
+      ]
+    },
+    in: {
+      surnames: [
+        ['シャルマ','安らぎ・喜び・守護（サンスクリット語）']
+      ],
+      male: [
+        ['アルジュン','白銀・純粋・叙事詩の弓の英雄'],
+        ['カーヴィヤ','詩・優雅な表現者']
+      ],
+      female: [
+        ['アーニャ','恵み・無限の優しさ'],
+        ['ディヴィヤ','神聖な輝き・天の美']
+      ]
+    },
+    ir: {
+      surnames: [
+        ['ファルザード','高貴な生まれ・輝ける家系']
+      ],
+      male: [
+        ['ダリウス','善を保つ者・大王の威厳'],
+        ['ソルーフ','歓喜・夜明けの風']
+      ],
+      female: [
+        ['シリン','甘い・愛らしい（叙事詩のヒロイン）'],
+        ['セターレ','星・夜空を導く光']
+      ]
+    },
+    az: {
+      male: [
+        ['クアウテモック','急降下する鷲・誇り高き最後の皇帝'],
+        ['イッツコートル','黒曜石の蛇・鋭き知謀']
+      ],
+      female: [
+        ['シトラリ','星・静かに瞬く光（ナワトル語）'],
+        ['ショチトル','花・生命と美の象徴']
+      ]
+    },
+    he: {
+      male: [
+        ['ノア','安らぎ・静かな休息'],
+        ['エリヤ','我が神は主・雷と炎の預言者']
+      ],
+      female: [
+        ['ミリアム','海・愛される者'],
+        ['タマル','ナツメヤシ・気高く揺るがない生命力']
+      ]
+    },
+    greek: {
+      surnames: ['テオドロス','アレクシオス','クリストス','パラディオス','カサンドリス','メテオロス','ヘリオドロス','オルフェウス'],
+      male: ['ニコラス','アポロン','オリオン','レオニダス','ヘクトール','テオドール','アンドレアス','カストル','イカロス','エヴァンゲロス','ペリクレス','リサンドロス'],
+      female: ['アテナ','セレネ','エウリュディケ','イリス','エレニ','カサンドラ','カリオペ','ダフネ','アリアドネ','ヘレネ','テア','フィリス'],
+      neutral: ['カイロス','エーテル','ニク','レフ','アレク','オデュス','ゼノン','ニケ']
+    },
+    de: {
+      surnames: ['シュミット','マイヤー','ヴェーバー','ベッカー','ヴァーグナー','シュナイダー','フィッシャー','リヒター','クレマー','フォークト','ローレンツ','ホフマン'],
+      male: ['ルーカス','フェリックス','マックス','フリードリヒ','ハインリヒ','ヨハン','カール','オットー','レオ','テオドール','クラウス','エルンスト'],
+      female: ['アンナ','クララ','エマ','フリーダ','グレタ','ハンナ','イレーネ','ロッテ','マルタ','ゾフィー','ハイディ','エーファ'],
+      neutral: ['ロビン','キム','ニキ','アレク','サシャ','ルカ','トニ']
+    },
+    kr: {
+      surnames: ['キム','イ','パク','チェ','チョン','カン','チョ','ユン','チャン','イム','ハン','シン','ソ','クォン','ファン'],
+      male: ['ジフン','ミンジュン','ソジュン','ドユン','ヒョヌ','テヒョン','シウ','ユンギ','ジュンソ','ウジン','ハジュン','ジミン'],
+      female: ['ソヨン','ジウン','ハウン','ソア','ユナ','ジミン','ヘリン','ミンジ','スビン','ナヨン','チェウォン','ダヒョン'],
+      neutral: ['ジウ','ハヌル','シオン','ユジン','ヒョン','ソラ','テヤン','サラン']
+    },
+    it: {
+      surnames: ['ロッシ','フェラーリ','ビアンキ','コンティ','モレッティ','ロンバルディ','ロマーノ','ベルナルディ','ヴィスコンティ','メディチ','ベルリーニ','ベネデッティ'],
+      male: ['レオナルド','ロレンツォ','マッテオ','マルコ','ルカ','ダンテ','ジョヴァンニ','アントニオ','ファビオ','フランチェスコ','エンツォ','リカルド'],
+      female: ['ソフィア','ジュリア','キアラ','フランチェスカ','エレナ','アレッシア','ビアンカ','ルチア','ベアトリチェ','カミッラ','ノエミ','ヴィオラ'],
+      neutral: ['アンドレア','ルカ','シモーネ','ニコラ','ガブリエレ','エデン']
+    },
+    ru: {
+      surnames: ['イワノフ','スミルノフ','クズネツォフ','ポポフ','ヴァシリエフ','ペトロフ','ソコロフ','ミハイロフ','ノヴィコフ','ヴォルコフ','モロゾフ','ロマノフ'],
+      male: ['アレクセイ','ドミトリー','イワン','セルゲイ','アンドレイ','ニキータ','マキシム','アルチョム','ミハイル','ヴィクトル','キリル','ニコライ'],
+      female: ['アンナ','マリア','アナスタシア','エカテリーナ','ナターシャ','オリガ','エレーナ','ダリア','ソーニャ','ポリーナ','アリーナ','クセーニャ'],
+      neutral: ['サーシャ','ジェーニャ','ヴァーリャ','キーラ','ニキ']
+    },
+    celt: {
+      surnames: ['オ・コナー','マクドナルド','バーン','ギャラガー','ケネディ','ライアン','フィッツジェラルド','マグワイア','マクレオド'],
+      male: ['リアム','フィン','エイダン','コナー','ローワン','キリアン','オーウェン','デクラン','トリアン','ナイアル'],
+      female: ['シヴォーン','イーファ','フィオナ','モイラ','メイヴ','エリン','キーヴァ','ブリーダ','ブリギッド','エイン'],
+      neutral: ['ローワン','シャノン','ケリー','リリー','レン','アラン','セージ']
+    },
+    pt: {
+      surnames: ['シルヴァ','サントス','オリヴェイラ','ソウザ','ペレイラ','コスタ','フェレイラ','ロドリゲス','アウメイダ','メンデス'],
+      male: ['ティアゴ','ルーカス','ペドロ','ミゲル','ジョアン','ガブリエル','ラファエル','ディオゴ','ブルーノ','アンドレ'],
+      female: ['イネス','ベアトリス','マリアナ','ソフィア','アナ','レオノール','カタリナ','カミラ','ララ','テレザ'],
+      neutral: ['アリエル','クルス','ノア','ソル','ダリ','エデン']
+    },
+    nl: {
+      surnames: ['ファン・ダイク','デ・フリース','ファン・デン・ベルフ','バッカー','フィッサー','スミット','メイヤー','ファン・レーウェン'],
+      male: ['ルーカス','ダーン','ノア','セム','ミラン','ブラム','ティス','ヨハン','ヘンドリック','ヤスパー'],
+      female: ['エマ','ソフィア','ユリア','アンナ','エヴァ','ロッテ','ノラ','テサ','リサ','フェムケ'],
+      neutral: ['ロビン','サシャ','レン','ノア','ボー','ヤン']
+    },
+    tr: {
+      surnames: ['ユルマズ','カヤ','デミル','チェリク','シャヒン','ユルドゥズ','オズテュルク','アイドゥン','アルスラン'],
+      male: ['ケレム','エミル','ユスフ','アルプ','バトゥハン','オメル','デニズ','メフメト','タリク','ムラト'],
+      female: ['ゼイネプ','エリフ','レイラ','アイリン','メリサ','デニズ','セリン','ヤスムン','エダ','ディララ'],
+      neutral: ['デニズ','ジェン','バトゥ','ヌル','イルケ','エゲ','セルカン']
+    },
+    pl: {
+      surnames: ['ノヴァク','コヴァルスキ','ヴィシニェフスキ','ヴォイチク','コヴァルチク','カミンスキ','レヴァンドフスキ','ジエリンスキ','シマンスキ','ヴォジニアク'],
+      male: ['ヤクブ','アントニ','ヤン','フランツィシェク','アレクサンデル','ミハウ','スタニスワフ','マルチン','トマシュ','ピョトル'],
+      female: ['ゾフィア','ハンナ','ユリア','マイア','スザンナ','アリツィア','レナ','アメリア','エミリア','クララ'],
+      neutral: ['アレックス','サシャ','ニキ','ロビン','ミシャ']
+    },
+    in: {
+      surnames: ['シャルマ','ヴェルマ','グプタ','パテル','シン','ラオ','クマール','メータ','ナイール','デサイ'],
+      male: ['アーラヴ','ヴィハーン','アルジュン','レイアンシュ','アヤーン','クリシュナ','カビール','ロハン','シッダールタ','ヴィクラム'],
+      female: ['アディヤ','アナニャ','ディヤ','プリヤ','ミアラ','イシャ','カヴィヤ','ターラ','ミーラ','シータ'],
+      neutral: ['アーリヤ','キラン','サーヤ','アーナンド','シャンティ']
+    },
+    hu: {
+      surnames: ['ナジ','コヴァーチ','トート','サボー','ホルヴァート','ヴァルガ','キシュ','モルナール','ネーメト','ファルカシュ'],
+      male: ['ベンツェ','マーテー','ドミニク','レヴェンテ','ノエル','ダーニエル','ゾルターン','ガーボル','アーダム','ラースロー'],
+      female: ['ハンナ','アンナ','ゾフィ','レーカ','ボグラールカ','リリ','ノエラ','ドールカ','カタリン','エスター'],
+      neutral: ['アレックス','ノア','ゾラン','カーイ','ルカ']
+    },
+    fi: {
+      surnames: ['コルホネン','ヴィルタネン','マキネン','ニエミネン','マケラ','ハマライネン','ライネ','ヘイッキネン','コスキネン','ヤルヴィネン'],
+      male: ['エーロ','エイノ','ヴァイノ','オンニ','エリアス','レオ','オリヴァー','ミッコ','ティモ','ユハ'],
+      female: ['アイノ','ヘルミ','エッリ','ヴェンラ','ソフィア','エマ','アーダ','リルヤ','サガ','カイサ'],
+      neutral: ['ノア','サシャ','レンネ','トゥオマ','ルミ']
+    },
+    vn: {
+      surnames: ['グエン','チャン','レ','ファム','ホアン','ヴー','ファン','ダン','ブイ','ド'],
+      male: ['ミン','アン','フイ','ナム','カイン','トゥアン','ロン','ズン','クアン','バック'],
+      female: ['リン','フオン','タオ','ハー','ゴック','マイ','ラン','ヴァン','イエン','チ'],
+      neutral: ['アン','ミン','カイン','バオ','ラム']
+    },
+    th: {
+      surnames: ['スリヤ','ワッタナー','ラッタナ','ポンパット','チャイヨ','スワンナ','タナコン','プラサート','クンナワット','シリスック'],
+      male: ['アーティット','ソムチャイ','ナリン','クン','タナ','ウィライ','プーミ','チャイ','ヌン','カイ'],
+      female: ['マリー','プラオ','ファー','メイ','ナタ','ピム','スダー','カニャ','ラダ','ダーオ'],
+      neutral: ['ナリン','ファー','ミント','プー','アイ']
+    },
+    id: {
+      surnames: ['プラタマ','サプトラ','ウィジャヤ','クスマ','サンソト','ハルタノ','ヌグロホ','プトラ','ラハルジョ','スリア'],
+      male: ['アグン','バユ','ディマス','ファジャル','ギラン','インドラ','プラム','リズキ','サトリア','ティルタ'],
+      female: ['アユ','ビンタン','チトラ','デウィ','インタン','キアナ','レスタリ','メリア','プトゥリ','ラトナ'],
+      neutral: ['ビンタン','ティルタ','アルヤ','セティア','サハ']
+    },
+    az: {
+      surnames: ['テペトル','アトラン','メシカ','トルテカ','クアウテモク','イツリ','ショチトル','シポクトリ','テオトル','オセロトル'],
+      male: ['アカリ','シパク','テノチ','トラロック','イツリ','クアウティ','マサトル','オセロ','トナティウ','シウ'],
+      female: ['シトラリ','ショチトル','イツァ','メタリ','コユル','トナン','ナウィ','チマリ','マリナリ','ヨロ'],
+      neutral: ['イツリ','シウ','ナウィ','アカリ','ヨロ']
+    },
+    sw: {
+      surnames: ['ムワンザ','カマンガ','オティエノ','キプラガト','ムセニ','ンディグワ','サファリ','ジュマ','ムルンギ','バカリ'],
+      male: ['ジャブ','コフィ','タリク','ザイディ','アマーニ','バシリ','チネドゥ','ファラジ','カトゥ','シンバ'],
+      female: ['ニア','ズリ','アマーラ','イマーニ','ザラ','サフィヤ','マラヤ','ナディア','ライラ','トゥマイニ'],
+      neutral: ['アマーニ','イマーニ','サファリ','ジャバリ','タラジ']
+    },
+    ir: {
+      surnames: ['ファルザド','シールザード','バハラミ','カヴィアニ','パルサ','ザレ','モラディ','ラヒミ','ホスロヴィ','ダネシュ'],
+      male: ['ダリウス','アルサラン','キュロス','ファルハド','ナヴィド','アミール','バフラム','ラミン','ソフラブ','ジャムシド'],
+      female: ['ロクサナ','シリーン','ミトラ','アナヒタ','ヤスミン','パルヴァネ','ザハラ','ネダ','ファラハ','ソラヤ'],
+      neutral: ['アザル','ニマ','パルサ','シャヤン','ミトラ']
+    },
+    mn: {
+      surnames: ['ボルジギン','バトバヤル','エルデネ','ツェレン','ムンフ','ガンバト','アルタン','バヤル','オユーン','エンフ'],
+      male: ['テムジン','バト','エルデネ','スフ','アルタン','ツェグ','ムンフ','ナラン','バヤル','ボロル'],
+      female: ['サラン','ナラン','アルタン','ボロル','オユン','ツェツェグ','エンク','ホラン','セルゲレン','マンダイ'],
+      neutral: ['ナラン','サラン','エルデネ','アルタン','ムンフ']
+    },
+    he: {
+      surnames: ['ベン＝アリ','レヴィ','コーエン','シャピラ','ミズラヒ','カッツ','フリードマン','ダヤン','ゴラン','タル'],
+      male: ['アリエル','エタン','ノアム','ダニエル','オリ','ヨナタン','イタイ','リオル','アヴィ','ガブリエル'],
+      female: ['ノア','マヤ','タマル','ヤエル','アビゲイル','リオル','シラ','ハナ','エデン','アリエル'],
+      neutral: ['ノアム','アリエル','オリ','エデン','リオル']
+    }
+  };
+
+  const ORG_PREFIX = {
+    jp: ['黒羽','月詠','蒼穹','紅蓮','白銀','宵闇','黎明','天秤','翡翠','黒曜','桜花','風雅'],
+    west: ['Crimson','Silver','Obsidian','Golden','Iron','Phantom','Azure','Royal','Silent','Amber'],
+    fantasy: ['アストラ','聖輝','黒翼','蒼炎','星詠み','灰霧','宵月','銀十字','黄昏','竜牙'],
+    east: ['玄武','朱雀','白虎','青龍','紅蓮','天枢','幽冥','翠嵐','飛燕','黒鉄'],
+    nordic: ['氷狼','雷鎚','白樺','黒鴉','蒼霜','鉄盾','暁光'],
+    sf: ['NEXUS','AEGIS','OMEGA','VANGUARD','ORION','CHRONO','SYNTH','APEX','HYPERION','ECLIPSE'],
+    fr: ['白薔薇','青銅の','黒百合','王立','暁の','星光','幻影','銀月'],
+    es: ['太陽の','真紅の','黄金','夜風','鋼鉄','蒼海','琥珀','雷光'],
+    arab: ['砂漠の','星屑の','翡翠','月華','黎明','炎熱','銀砂','天空'],
+    greek: ['オリンポス','アイギス','ヘリオス','アストライア','クロノス','エリュシオン','アルゴ'],
+    de: ['黒鷲','鉄十字','ライン','灰狼','星辰','白樺','宵闇'],
+    kr: ['青瓦','白虎','玄鶴','星雲','新月','紅梅','蒼穹'],
+    it: ['黄金の','真紅の','ヴェネツィア','星辰','白銀','夜明けの','王冠'],
+    ru: ['白狼','極光','双頭鷲','凍土','黒鉄','星霧','赤月'],
+    celt: ['翠の森','白鹿','霧の','ドルイド','妖精','翡翠','星石'],
+    pt: ['黒帆','琥珀','南十字','黄金航路','蒼海','風見','白亜'],
+    nl: ['風車','運河の','橙の','白亜','海堤','翡翠'],
+    tr: ['三日月','星辰','銅の','緋色','砂嵐','蒼穹'],
+    pl: ['白鷲','琥珀の','蒼森','暁の','鉄翼','銀狼'],
+    in: ['蓮華','黄金の','星宿','梵天','蒼海の','紅蓮'],
+    hu: ['紅の','ドナウ','銀狼の','星辰','王冠','蒼鷲'],
+    fi: ['白雪の','極光','白樺','蒼氷','星霧','森の'],
+    vn: ['紅蓮の','蓮華','翡翠','蒼海','金龍の','南風の'],
+    th: ['黄金の','白象の','蓮の','蒼空','暁光','翡翠の'],
+    id: ['群島の','蒼波の','ガルーダ','翡翠','暁の','珊瑚の'],
+    az: ['黒曜の','太陽の','羽蛇','星辰','紅玉','火山の'],
+    sw: ['サバンナの','曙の','紅陽','蒼風の','星降る','獅子の'],
+    ir: ['黄金の','星詠み','薔薇の','蒼穹','獅子王','月光の'],
+    mn: ['蒼狼の','草原の','天馬','黒風の','白鷲の','星野'],
+    he: ['黎明の','契約の','白石の','星辰','橄欖の','聖灯']
+  };
+  const ORG_CORE = {
+    jp: ['旅団','騎士団','探偵社','委員会','商会','結社','特務課','学園','工房','同盟'],
+    west: ['Guild','Order','Syndicate','Council','Brigade','Corp','Agency','Collective','Legion'],
+    fantasy: ['魔導院','騎士団','冒険者ギルド','秘密結社','討伐隊','錬金工房','聖堂','自由都市同盟'],
+    east: ['門派','商会','暗殺隊','衛隊','書院','聯盟','義賊団','楼閣'],
+    nordic: ['戦団','氏族','兄弟団','航海隊','守護団'],
+    sf: ['Division','Protocol','Network','Security','Lab','Taskforce','System','Fleet'],
+    fr: ['騎士団','学院','サロン','秘密結社','商会','劇団','衛兵隊'],
+    es: ['旅団','ギルド','艦隊','組合','義賊団','楽団','護衛隊'],
+    arab: ['隊商','結社','天文台','宮廷団','守護隊','商会','学派'],
+    greek: ['学派','神殿','英雄団','評議会','航海隊','星詠み会'],
+    de: ['騎士団','工房','学会','商会','鉄道隊','連盟'],
+    kr: ['門派','調査隊','事務所','学園','財団','連合'],
+    it: ['商会','歌劇場','騎士団','学院','ファミリー','評議会'],
+    ru: ['機関','騎士団','旅団','研究所','学院','連合'],
+    celt: ['結社','騎士団','氏族','円卓','吟遊団','森守'],
+    pt: ['艦隊','商会','探検団','航海組合','灯台守','同盟'],
+    nl: ['商会','ギルド','艦隊','工房','銀行','連盟'],
+    tr: ['隊商','騎士団','宮廷','学派','結社','守護隊'],
+    pl: ['騎士団','連盟','工房','学院','衛隊','評議会'],
+    in: ['学派','聖堂','商会','護衛団','天文院','結社'],
+    hu: ['騎兵団','評議会','商会','学院','衛隊','結社'],
+    fi: ['航路団','森守','工房','学院','連盟','観測隊'],
+    vn: ['商会','水軍','学院','工房','結社','同盟'],
+    th: ['王国衛隊','寺院評議会','商会','学院','連盟','観測団'],
+    id: ['航海団','商館','守衛隊','学院','評議会','結社'],
+    az: ['神官団','戦士隊','星見座','帝国院','商会','同盟'],
+    sw: ['旅団','守人','商隊','評議会','学院','連盟'],
+    ir: ['天文院','近衛隊','書庫','隊商','学院','結社'],
+    mn: ['騎馬隊','オルド','商隊','星見団','部族連盟','守衛団'],
+    he: ['議会','守人','書庫','結社','学院','連盟']
+  };
+
+
+  // --- 名前の意味・由来辞書（テーマ別 30種＋既存語補完） ---
+  const NEW_MEANING_NAMES = {
+    jp: {
+      surnames: [
+        ['朝霧','朝に立つ淡い霧・幻想的で静かな気配'],
+        ['黒鉄','鍛え上げた鋼・揺るがない意志'],
+        ['白露','秋の朝露・清らかで儚い美しさ'],
+        ['星霜','長い歳月・時を刻む者'],
+        ['霞月','春霞にかすむ月・捉えどころのない魅力']
+      ],
+      male: [
+        ['暁斗','夜明けと北斗星・希望の導き手'],
+        ['蒼真','澄んだ蒼と真実・誠実で真っ直ぐな芯'],
+        ['弦一郎','弓弦のような張りと長男格の気品']
+      ],
+      female: [
+        ['小夜','静かな夜・落ち着いた神秘性'],
+        ['椿姫','寒中に咲く椿・凛とした強さ']
+      ]
+    },
+    west: {
+      surnames: [
+        ['ホーソーン','サンザシの木（古英語）・守り神の象徴'],
+        ['ブラックウッド','黒い森（古英語）・謎めいた古城の響き']
+      ],
+      male: [
+        ['セオドア','神の贈り物（ギリシャ語由来）・知的で穏やか'],
+        ['フェリックス','幸運な・祝福された（ラテン語由来）'],
+        ['エドモンド','豊かな守護者（古英語）・忠誠心']
+      ],
+      female: [
+        ['クララ','明るい・澄み渡る（ラテン語由来）'],
+        ['ヴィヴィアン','生命力あふれる（ラテン語由来）']
+      ]
+    },
+    fantasy: {
+      surnames: [
+        ['星詠み','星の軌跡から運命を読む家系'],
+        ['銀枝','月光を宿す銀の木枝に由来する異世界姓']
+      ],
+      male: [
+        ['ゼフィロス','西風の精霊・軽やかで自由な旅人'],
+        ['ルミナス','光輝・闇を払う魔導の才能']
+      ],
+      female: [
+        ['セレナ','穏やかな月光（ラテン語由来）'],
+        ['エステル','星（ペルシャ／ラテン語由来）・導き']
+      ]
+    },
+    east: {
+      surnames: [
+        ['雲深','深い雲海・俗世を離れた仙境'],
+        ['青嵐','初夏の青い風・颯爽とした剣客']
+      ],
+      female: [
+        ['明月','澄んだ満月・知性と静謐'],
+        ['紅玉','ルビー・気高い情熱']
+      ]
+    },
+    nordic: {
+      male: [
+        ['シグルズ','勝利の守護者（古ノルド語）'],
+        ['ソル','雷神・強大な力と豪胆さ']
+      ],
+      female: [
+        ['フレイヤ','貴婦人・愛と豊穣の女神に由来']
+      ]
+    },
+    greek: {
+      male: [
+        ['オリオン','天の狩人・雄大で誇り高い']
+      ],
+      female: [
+        ['アイリス','虹の女神・使者・架け橋']
+      ]
+    }
+  };
+  const NAME_MEANINGS = {};
+  Object.entries(NEW_MEANING_NAMES).forEach(([lang, groups]) => {
+    if (!DICT[lang]) return;
+    Object.entries(groups).forEach(([grp, pairs]) => {
+      if (!DICT[lang][grp]) DICT[lang][grp] = [];
+      pairs.forEach(([w, m]) => {
+        NAME_MEANINGS[w] = m;
+        if (!DICT[lang][grp].includes(w)) DICT[lang][grp].push(w);
+      });
+    });
+  });
+
+  const ATTRS = {
+    cool: '冷徹・知的・静かな威圧感', bright: '王道・前向き・親しみやすい', dark: '影を帯びた・謎めいた',
+    noble: '気品・優雅・誇り高い', wild: '豪快・野性的・戦場気質', cute: '愛らしい・柔和・癒やし系'
+  };
+
+  function generateLocal(count, opts) {
+    const out = [];
+    if (mode === 'org') {
+      const pre = ORG_PREFIX[opts.lang] || ORG_PREFIX.jp;
+      const core = ORG_CORE[opts.lang] || ORG_CORE.jp;
+      for (let i = 0; i < count; i++) {
+        const name = opts.lang === 'west' || opts.lang === 'sf' ? `${pick(pre)} ${pick(core)}` : `${pick(pre)}${pick(core)}`;
+        const aKey = opts.attr === 'any' ? pick(Object.keys(ATTRS)) : opts.attr;
+        out.push({ name, sub: `${opts.lang.toUpperCase()} / 組織`, desc: `属性イメージ：${ATTRS[aKey]}。${pick(['表の顔を持つ','秘密裏に動く','伝統を重んじる','新興勢力として台頭する','独自技術を抱える'])}組織。` });
+      }
+      return out;
+    }
+    const langSet = DICT[opts.lang] || DICT.jp;
+    for (let i = 0; i < count; i++) {
+      const gKey = opts.gender === 'any' ? pick(['male','female','neutral']) : opts.gender;
+      const rawPool = (langSet[gKey] || langSet.neutral);
+      const meanOnly = !!document.getElementById('opt-meaning-only')?.checked;
+      const mPool = meanOnly ? rawPool.filter(w => !!NAME_MEANINGS[w]) : rawPool;
+      const pool = mPool.length ? mPool : rawPool;
+      const filtered = opts.sound === 'sharp' ? pool.filter(w => /[カキクケコガギグゲゴサシスセソザジズゼゾタチツテトダヂヅデドkxzgtv]/i.test(w))
+        : opts.sound === 'soft' ? pool.filter(w => /[あいうえおなにぬねのはひふへほまみむめもやゆよらりるれろアイウエオナニヌネノマミムメモヤユヨラリルレロaeiounlrm]/i.test(w))
+        : opts.sound === 'short' ? pool.filter(w => w.length <= 4)
+        : opts.sound === 'long' ? pool.filter(w => w.length >= 4)
+        : pool;
+      const partMode = (document.getElementById('opt-name-part')?.value) || 'full';
+      const first = pick(filtered.length ? filtered : pool);
+      const mSur = meanOnly ? langSet.surnames.filter(w => !!NAME_MEANINGS[w]) : langSet.surnames;
+      const last = pick(mSur.length ? mSur : langSet.surnames);
+      let name = '';
+      let meaningParts = [];
+      if (partMode === 'surname') {
+        name = last;
+        if (NAME_MEANINGS[last]) meaningParts.push(`姓の意味：${NAME_MEANINGS[last]}`);
+      } else if (partMode === 'given') {
+        name = first;
+        if (NAME_MEANINGS[first]) meaningParts.push(`名の意味：${NAME_MEANINGS[first]}`);
+      } else {
+        name = opts.lang === 'jp' || opts.lang === 'east' || opts.lang === 'kr' ? `${last} ${first}` : `${first} ${last}`;
+        if (NAME_MEANINGS[last]) meaningParts.push(`姓：${NAME_MEANINGS[last]}`);
+        if (NAME_MEANINGS[first]) meaningParts.push(`名：${NAME_MEANINGS[first]}`);
+      }
+      const aKey = opts.attr === 'any' ? pick(Object.keys(ATTRS)) : opts.attr;
+      const partLabel = partMode === 'surname' ? '苗字単体' : (partMode === 'given' ? '名前単体' : 'フルネーム');
+      const gLabel = partMode === 'surname' ? '家名' : (gKey === 'male' ? '男性' : (gKey === 'female' ? '女性' : '中性・不詳'));
+      const meanTxt = meaningParts.length ? `【意味・由来】${meaningParts.join(' ／ ')}` : '';
+      out.push({
+        name, sub: `${partLabel} / ${gLabel} / ${opts.lang.toUpperCase()}`,
+        desc: meanTxt ? `${meanTxt}　${ATTRS[aKey]}` : `${ATTRS[aKey]}（響き：${opts.sound === 'any' ? '標準' : opts.sound}）`
+      });
+    }
+    return out;
+  }
+
+  function renderResults(items) {
+    const el = document.getElementById('results');
+    el.innerHTML = items.map((it, idx) => `
+      <div class="card bg-white border border-slate-200 rounded-2xl p-4 space-y-2 shadow-xs">
+        <div class="flex items-start justify-between gap-2">
+          <div class="min-w-0">
+            <div class="font-extrabold text-base truncate">${esc(it.name)}</div>
+            <div class="text-[11px] opacity-60">${esc(it.sub || '')}</div>
+          </div>
+          <button data-fav="${idx}" class="px-2 py-1 rounded-lg bg-amber-50 hover:bg-amber-100 text-amber-700 text-xs font-bold shrink-0">☆</button>
+        </div>
+        <p class="text-xs opacity-80 leading-relaxed">${esc(it.desc || '')}</p>
+        <div class="flex flex-wrap gap-1.5 pt-1">
+          <button data-copy="${idx}" class="px-2.5 py-1 rounded-lg bg-slate-100 hover:bg-slate-200 text-slate-700 text-[11px] font-bold">コピー</button>
+          <button data-send="${idx}" class="px-2.5 py-1 rounded-lg bg-indigo-600 hover:bg-indigo-700 text-white text-[11px] font-bold">${mode === 'org' ? 'SSM組織図へ追加' : 'SSMキャラへ追加'}</button>
+        </div>
+      </div>
+    `).join('');
+
+    el.querySelectorAll('[data-copy]').forEach(b => b.onclick = () => {
+      const it = items[Number(b.dataset.copy)];
+      navigator.clipboard?.writeText(it.name).catch(() => {});
+      toast(`「${it.name}」をコピーしました`);
+    });
+    el.querySelectorAll('[data-fav]').forEach(b => b.onclick = () => {
+      const it = items[Number(b.dataset.fav)];
+      if (!favs.some(f => f.name === it.name)) {
+        favs.unshift({ name: it.name, mode });
+        localStorage.setItem(FAV_KEY, JSON.stringify(favs.slice(0, 60)));
+        renderFavs(); toast('お気に入りに追加しました');
+      }
+    });
+    el.querySelectorAll('[data-send]').forEach(b => b.onclick = () => {
+      const it = items[Number(b.dataset.send)];
+      const p = getActiveProj();
+      if (mode === 'org') {
+        if (!p.org) p.org = { nodes: [], links: [], history: [], roster: [], layoutDir: 'vertical', vp: { x: 24, y: 24, scale: 1 } };
+        p.org.nodes.push({ id: 'o_' + Date.now(), parentId: null, kind: '組織', rank: '新設', title: it.name, purpose: it.desc || '', base: '', scale: '', color: '#10b981', funding: '', memberIds: [], memo: '名前ジェネレーターから追加', x: 40 + (p.org.nodes.length * 40) % 400, y: 40 });
+        saveSSM(); toast(`SSM「${p.name}」の組織図に「${it.name}」を追加しました`);
+      } else {
+        const colors = ['#4f46e5', '#e11d48', '#059669', '#d97706', '#0284c7', '#7c3aed'];
+        p.characters.push({
+          id: 'c_' + Date.now(), name: it.name, color: colors[p.characters.length % colors.length], avatarUrl: '', template: 'novel', activeFormIdx: 0,
+          forms: [{ formName: '現在編', avatarUrl: '', age: '', gender: '', birthday: '', height: '', weight: '', bodyType: '', threeSizes: '', hairColor: '', eyeColor: '', hairStyle: '', outfit: '', atmosphere: it.desc || '', appearance: '', pronoun: '', tone: '', personality: '', skill: '', ability: '', equipment: '', relationships: [], story: '', freeMemo: '名前ジェネレーターから追加', custom: {} }]
+        });
+        saveSSM(); toast(`SSM「${p.name}」のキャラプロフィールに「${it.name}」を追加しました`);
+      }
+    });
+  }
+
+  function renderFavs() {
+    document.getElementById('fav-count').textContent = favs.length;
+    const el = document.getElementById('fav-list');
+    el.innerHTML = favs.length ? favs.map((f, i) => `
+      <span class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-amber-50 border border-amber-200 text-amber-900 font-bold">
+        ${esc(f.name)}
+        <button data-rm-fav="${i}" class="text-amber-500 hover:text-rose-600">×</button>
+      </span>
+    `).join('') : '<span class="opacity-50">まだお気に入りはありません</span>';
+    el.querySelectorAll('[data-rm-fav]').forEach(b => b.onclick = () => {
+      favs.splice(Number(b.dataset.rmFav), 1);
+      localStorage.setItem(FAV_KEY, JSON.stringify(favs));
+      renderFavs();
+    });
+  }
+
+  function runGenerate() {
+    const opts = {
+      gender: document.getElementById('opt-gender').value,
+      attr: document.getElementById('opt-attr').value,
+      sound: document.getElementById('opt-sound').value,
+      lang: document.getElementById('opt-lang').value
+    };
+    renderResults(generateLocal(Number(document.getElementById('opt-count').value) || 12, opts));
+  }
+
+  document.querySelectorAll('.mode-btn').forEach(b => b.onclick = () => {
+    mode = b.dataset.mode;
+    document.querySelectorAll('.mode-btn').forEach(x => x.className = `mode-btn px-3.5 py-1.5 rounded-lg ${x.dataset.mode === mode ? 'bg-indigo-600 text-white' : 'opacity-70'}`);
+    document.getElementById('gender-wrap').classList.toggle('opacity-40', mode === 'org');
+    runGenerate();
+  });
+
+  document.getElementById('gen-btn').onclick = runGenerate;
+  document.getElementById('opt-name-part').onchange = runGenerate;
+  const _mOnlyEl = document.getElementById('opt-meaning-only');
+  if (_mOnlyEl) _mOnlyEl.onchange = runGenerate;
+  const _mBadge = document.getElementById('meaning-count-badge');
+  if (_mBadge) _mBadge.textContent = `意味・由来登録済み：${Object.keys(NAME_MEANINGS).length}語`;
+
+  // --- 意味キーワード逆引き検索（全言語横断） ---
+  function runMeaningSearch() {
+    const q = (document.getElementById('meaning-search-input')?.value || '').trim();
+    if (!q) { runGenerate(); return; }
+    const hits = [];
+    Object.entries(NAME_MEANINGS).forEach(([word, meaning]) => {
+      if (word.includes(q) || meaning.includes(q)) {
+        let langTag = 'MULTI', partTag = '名前';
+        for (const [lk, groups] of Object.entries(DICT)) {
+          if (groups.surnames && groups.surnames.includes(word)) { langTag = lk.toUpperCase(); partTag = '苗字'; break; }
+          if (groups.male && groups.male.includes(word)) { langTag = lk.toUpperCase(); partTag = '男性名'; break; }
+          if (groups.female && groups.female.includes(word)) { langTag = lk.toUpperCase(); partTag = '女性名'; break; }
+        }
+        hits.push({ name: word, sub: `${partTag} / ${langTag}`, desc: `【意味・由来】${meaning}` });
+      }
+    });
+    if (!hits.length) {
+      toast(`「${q}」に一致する意味の登録名が見つかりませんでした`);
+      return;
+    }
+    renderResults(hits);
+    toast(`「${q}」を含む名前を ${hits.length}件 表示しました`);
+  }
+  const _msBtn = document.getElementById('meaning-search-btn');
+  if (_msBtn) _msBtn.onclick = runMeaningSearch;
+  const _msIn = document.getElementById('meaning-search-input');
+  if (_msIn) _msIn.addEventListener('keydown', (e) => { if (e.key === 'Enter') runMeaningSearch(); });
+
+  document.getElementById('fav-clear').onclick = () => { favs = []; localStorage.setItem(FAV_KEY, '[]'); renderFavs(); };
+
+  document.getElementById('ai-gen-btn').onclick = async () => {
+    const req = document.getElementById('ai-prompt').value.trim();
+    if (!req) { runGenerate(); return; }
+    const cfg = getAiConfig();
+    if (cfg.apiKey) {
+      toast('AIで名前を生成中...');
+      try {
+        const raw = await callGemini(`あなたは創作支援の名付けAIです。要望「${req}」（種別：${mode === 'org' ? '組織・部隊名' : 'キャラクター名'}）に合う名前を8件、JSON配列のみで返してください。形式: [{"name":"...","sub":"言語/分類","desc":"短い理由"}]`);
+        const jsonText = raw.replace(/```json|```/g, '').trim();
+        const arr = JSON.parse(jsonText);
+        if (Array.isArray(arr) && arr.length) { renderResults(arr); toast('AI生成が完了しました'); return; }
+      } catch (e) { toast('AI通信に失敗したため内蔵エンジンで生成しました'); }
+    }
+    // Smart keyword mapping fallback
+    const lang = /和|日本|大正|江戸|侍|巫女|桜/.test(req) ? 'jp' : (/中華|東洋|龍|江湖/.test(req) ? 'east' : (/北欧|神話|ヴァイキング/.test(req) ? 'nordic' : (/SF|機械|サイバー|宇宙/.test(req) ? 'sf' : (/ファンタジー|魔法|騎士|エルフ/.test(req) ? 'fantasy' : document.getElementById('opt-lang').value))));
+    const gender = /女|少女|姫|嬢|巫女|彼女/.test(req) ? 'female' : (/男|少年|青年|王子|彼/.test(req) ? 'male' : document.getElementById('opt-gender').value);
+    const attr = /冷徹|知的|クール|氷/.test(req) ? 'cool' : (/闇|謎|秘密|影|暗殺/.test(req) ? 'dark' : (/貴族|高貴|優雅|姫|王/.test(req) ? 'noble' : (/可愛|優|癒/.test(req) ? 'cute' : (/強|豪快|戦|野性/.test(req) ? 'wild' : 'bright'))));
+    if (/組織|結社|団|隊|ギルド|会社|同盟/.test(req)) mode = 'org';
+    document.getElementById('opt-lang').value = lang;
+    document.getElementById('opt-gender').value = gender;
+    document.getElementById('opt-attr').value = attr;
+    renderResults(generateLocal(8, { lang, gender, attr, sound: 'any' }));
+    toast('要望を解析して候補を生成しました');
+  };
+
+  // Modal for AI settings
+  const openModal = (title, html) => { document.getElementById('modal-title').textContent = title; document.getElementById('modal-body').innerHTML = html; document.getElementById('modal-bg').classList.remove('hidden'); document.getElementById('modal-bg').classList.add('flex'); };
+  const closeModal = () => { document.getElementById('modal-bg').classList.add('hidden'); document.getElementById('modal-bg').classList.remove('flex'); };
+  document.getElementById('modal-close').onclick = closeModal;
+  document.getElementById('ai-config-btn').onclick = () => {
+    const cfg = getAiConfig();
+    const mode = cfg.aiMode || (cfg.proxyUrl ? 'proxy' : 'byok');
+    openModal('AI連携設定（自前キー／運営プロキシ切替）', `
+      <p class="text-xs opacity-70 leading-relaxed">ユーザー自身のAPIキー方式と、運営側がAI処理を肩代わりするプロキシ方式を切り替えられます。未設定でも内蔵辞書エンジンで全機能が使えます。</p>
+      <div><label class="block text-xs font-bold mb-1">接続方式</label><select id="cfg-mode" class="w-full px-3 py-2 rounded-xl border border-slate-200 text-xs font-semibold"><option value="byok" ${mode==='byok'?'selected':''}>自前APIキー方式（ブラウザ内保存）</option><option value="proxy" ${mode==='proxy'?'selected':''}>運営AIプロキシ方式（APIキー不要）</option></select></div>
+      <div id="cfg-byok-box" class="${mode==='proxy'?'hidden':''}"><label class="block text-xs font-bold mb-1">Gemini APIキー</label><input id="cfg-key" type="password" value="${esc(cfg.apiKey || '')}" placeholder="AIza..." class="w-full px-3 py-2 rounded-xl border border-slate-200 text-xs" /></div>
+      <div id="cfg-proxy-box" class="${mode==='proxy'?'':'hidden'}"><label class="block text-xs font-bold mb-1">運営プロキシURL</label><input id="cfg-proxy" type="url" value="${esc(cfg.proxyUrl || '')}" placeholder="https://your-proxy.example/api/generate" class="w-full px-3 py-2 rounded-xl border border-slate-200 text-xs" /></div>
+      <div><label class="block text-xs font-bold mb-1">モデル名</label><input id="cfg-model" value="${esc(cfg.model || 'gemini-2.0-flash')}" class="w-full px-3 py-2 rounded-xl border border-slate-200 text-xs" /></div>
+      <div class="flex justify-end gap-2"><button id="cfg-clear" class="px-3 py-2 rounded-xl bg-rose-50 text-rose-600 text-xs font-bold">解除</button><button id="cfg-save" class="px-4 py-2 rounded-xl bg-violet-600 text-white text-xs font-bold">保存</button></div>
+    `);
+    document.getElementById('cfg-mode').onchange = (e) => {
+      const isP = e.target.value === 'proxy';
+      document.getElementById('cfg-byok-box').classList.toggle('hidden', isP);
+      document.getElementById('cfg-proxy-box').classList.toggle('hidden', !isP);
+    };
+    document.getElementById('cfg-save').onclick = () => {
+      const next = { aiMode: document.getElementById('cfg-mode').value, apiKey: document.getElementById('cfg-key').value.trim(), proxyUrl: document.getElementById('cfg-proxy').value.trim(), model: document.getElementById('cfg-model').value.trim() || 'gemini-2.0-flash' };
+      localStorage.setItem(AI_KEY, JSON.stringify(next)); updateAiBadge(); closeModal(); toast('AI設定を保存しました');
+    };
+    document.getElementById('cfg-clear').onclick = () => { localStorage.removeItem(AI_KEY); updateAiBadge(); closeModal(); toast('AI設定を解除しました'); };
+  };
+
+  document.getElementById('theme-btn').onclick = () => { ssmData.darkMode = !ssmData.darkMode; saveSSM(); document.body.classList.toggle('dark-mode', ssmData.darkMode); };
+  document.getElementById('proj-select').onchange = (e) => { ssmData.activeProjectId = e.target.value; saveSSM(); };
+
+  function updateDictStats() {
+    const langs = Object.keys(DICT).length;
+    const totalWords = Object.values(DICT).reduce((acc, g) => acc + g.surnames.length + g.male.length + g.female.length + g.neutral.length, 0)
+      + Object.values(ORG_PREFIX).reduce((a, b) => a + b.length, 0)
+      + Object.values(ORG_CORE).reduce((a, b) => a + b.length, 0);
+    const el = document.getElementById('dict-stats-badge');
+    if (el) el.textContent = `収録辞書：${langs}言語・計${totalWords}パーツ（AI連携未設定でも即利用可）`;
+  }
+  loadSSM();
+  updateDictStats();
+  runGenerate();
+  if (window.lucide) lucide.createIcons();
+  </script>
+
+<!-- SSM_STORAGE_HUD -->
+<div id="ssm-storage-hud" class="no-print fixed bottom-3 left-3 z-40 text-[11px] font-sans" style="max-width:260px;">
+  <style>
+    @media print { #ssm-storage-hud { display: none !important; } }
+    #ssm-storage-panel { box-shadow: 0 10px 25px rgba(15,23,42,.14); }
+  </style>
+  <button id="ssm-storage-toggle" type="button" aria-label="保存容量とバックアップ状況を開く" class="flex items-center gap-1.5 px-2.5 py-1.5 rounded-full bg-white/95 border border-slate-200 text-slate-700 shadow-sm hover:bg-slate-50 transition">
+    <span id="ssm-storage-dot" class="inline-block w-2 h-2 rounded-full bg-emerald-500"></span>
+    <span id="ssm-storage-label" class="font-bold tabular-nums">保存容量 --</span>
+    <span id="ssm-backup-badge" class="hidden px-1.5 py-0.5 rounded-full bg-amber-100 text-amber-800 text-[10px] font-bold">要バックアップ</span>
+  </button>
+  <div id="ssm-storage-panel" class="hidden mt-1.5 p-3 rounded-2xl bg-white border border-slate-200 text-slate-700 space-y-2">
+    <div class="flex items-center justify-between gap-2">
+      <span class="font-extrabold text-xs">保存容量（目安 5MB）</span>
+      <button id="ssm-storage-close" type="button" aria-label="保存容量パネルを閉じる" class="text-slate-400 hover:text-slate-700 text-xs font-bold px-1">✕</button>
+    </div>
+    <div class="w-full h-2 rounded-full bg-slate-100 overflow-hidden">
+      <div id="ssm-storage-bar" class="h-full bg-emerald-500 transition-all" style="width:0%"></div>
+    </div>
+    <div class="flex justify-between text-[10px] text-slate-500 tabular-nums">
+      <span id="ssm-storage-detail">合計: -- KB</span>
+      <span id="ssm-storage-ssm">SSM: -- KB</span>
+    </div>
+    <div id="ssm-backup-info" class="text-[10px] text-slate-500">最終バックアップ: 未実施</div>
+    <div class="flex gap-1.5">
+      <button id="ssm-backup-export" type="button" aria-label="全データをJSONバックアップ保存" class="flex-1 px-2.5 py-1.5 rounded-xl bg-slate-900 text-white font-bold text-[10px] hover:bg-slate-800">JSONバックアップ保存</button>
+    </div>
+  </div>
+</div>
+<script>
+(function(){
+  const QUOTA_BYTES = 5 * 1024 * 1024;
+  const BACKUP_KEY = 'ssm_last_backup_at';
+  function calcBytes() {
+    let total = 0, ssmBytes = 0;
+    try {
+      for (let i = 0; i < localStorage.length; i++) {
+        const k = localStorage.key(i) || '';
+        const v = localStorage.getItem(k) || '';
+        const sz = (k.length + v.length) * 2;
+        total += sz;
+        if (k === 'ssm_creator_studio_v3') ssmBytes = sz;
+      }
+    } catch {}
+    return { total, ssmBytes };
+  }
+  function updateHud() {
+    const { total, ssmBytes } = calcBytes();
+    const pct = Math.min(100, (total / QUOTA_BYTES) * 100);
+    const totalKb = (total / 1024).toFixed(1);
+    const ssmKb = (ssmBytes / 1024).toFixed(1);
+    const totalMb = (total / (1024 * 1024)).toFixed(2);
+    const lbl = document.getElementById('ssm-storage-label');
+    const bar = document.getElementById('ssm-storage-bar');
+    const dot = document.getElementById('ssm-storage-dot');
+    const det = document.getElementById('ssm-storage-detail');
+    const ssmEl = document.getElementById('ssm-storage-ssm');
+    const bBadge = document.getElementById('ssm-backup-badge');
+    const bInfo = document.getElementById('ssm-backup-info');
+    if (!lbl || !bar) return;
+    lbl.textContent = `容量 ${totalMb}MB (${pct.toFixed(0)}%)`;
+    bar.style.width = `${Math.max(2, pct).toFixed(1)}%`;
+    det.textContent = `合計: ${totalKb} KB`;
+    ssmEl.textContent = `SSM: ${ssmKb} KB`;
+    const colorCls = pct >= 80 ? 'bg-rose-500' : (pct >= 60 ? 'bg-amber-500' : 'bg-emerald-500');
+    bar.className = `h-full transition-all ${colorCls}`;
+    dot.className = `inline-block w-2 h-2 rounded-full ${colorCls}`;
+    let last = '';
+    let needBackup = false;
+    try {
+      last = localStorage.getItem(BACKUP_KEY) || '';
+      if (!last) { needBackup = ssmBytes > 1024; }
+      else {
+        const diffDays = (Date.now() - Number(last)) / (1000 * 60 * 60 * 24);
+        if (diffDays >= 7) needBackup = true;
+      }
+    } catch {}
+    if (bInfo) {
+      bInfo.textContent = last
+        ? `最終バックアップ: ${new Date(Number(last)).toLocaleDateString('ja-JP')}`
+        : '最終バックアップ: 未実施（7日毎の保存を推奨）';
+    }
+    if (bBadge) bBadge.classList.toggle('hidden', !needBackup);
+  }
+  const toggle = document.getElementById('ssm-storage-toggle');
+  const panel = document.getElementById('ssm-storage-panel');
+  const closeBtn = document.getElementById('ssm-storage-close');
+  const expBtn = document.getElementById('ssm-backup-export');
+  if (toggle && panel) {
+    toggle.addEventListener('click', () => { updateHud(); panel.classList.toggle('hidden'); });
+  }
+  if (closeBtn && panel) closeBtn.addEventListener('click', () => panel.classList.add('hidden'));
+  if (expBtn) {
+    expBtn.addEventListener('click', () => {
+      try {
+        const payload = {};
+        for (let i = 0; i < localStorage.length; i++) {
+          const k = localStorage.key(i);
+          if (k && k.startsWith('ssm_')) payload[k] = localStorage.getItem(k);
+        }
+        const blob = new Blob([JSON.stringify(payload, null, 2)], { type: 'application/json;charset=utf-8' });
+        const d = new Date();
+        const stamp = `${d.getFullYear()}${String(d.getMonth()+1).padStart(2,'0')}${String(d.getDate()).padStart(2,'0')}`;
+        const a = document.createElement('a');
+        a.href = URL.createObjectURL(blob);
+        a.download = `ssm_backup_${stamp}.json`;
+        a.click();
+        setTimeout(() => URL.revokeObjectURL(a.href), 1000);
+        localStorage.setItem(BACKUP_KEY, String(Date.now()));
+        updateHud();
+      } catch {}
+    });
+  }
+  updateHud();
+  setInterval(updateHud, 15000);
+})();
+</script>
+<script src="./ssm-snapshots.js" defer></script>
+</body>
+</html>
